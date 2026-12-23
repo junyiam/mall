@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- 公共基础库：不打包可执行 fat-jar（无 main），仅产出普通 jar 供业务服务依赖。
+         经根 pom 继承 spring-boot-starter-parent 以统一依赖版本管理 -->
+    <parent>
+        <groupId>com.juny.mall</groupId>
+        <artifactId>mall</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mall-comm</artifactId>
+    <name>mall-comm</name>
+    <description>公共模块：统一响应体、错误码、异常基类、JWT、Dubbo 错误码过滤器</description>
+
+    <dependencies>
+        <!-- ==================== 统一响应体 / 错误码 ==================== -->
+
+        <!-- ApiResponse 的 @JsonInclude 注解 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+
+        <!-- ApiResponse 的 MDC、ErrorCodeFilter 的 @Slf4j -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+
+        <!-- ==================== Spring Boot 自动配置 ==================== -->
+
+        <!-- JwtAutoConfiguration 需要 @AutoConfiguration、@ConditionalOnProperty -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+
+        <!-- JwtProperties 需要 @ConfigurationProperties，编译期生成元数据 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- ==================== JWT ==================== -->
+
+        <!-- JwtTokenProvider 编译依赖 jjwt-api -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+        </dependency>
+
+        <!-- 运行时实现，不参与编译 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- ==================== Dubbo 扩展 ==================== -->
+
+        <!--
+          ErrorCodeFilter 实现 org.apache.dubbo.rpc.Filter，编译期需要 Dubbo 类。
+          provided：不传递给消费方，避免把 Dubbo 及 JUnit 传递依赖拖进不需要 Dubbo 的服务。
+          各 Dubbo 服务自行引入 dubbo-spring-boot-starter 并做 JUnit exclusion。
+        -->
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ==================== Lombok ==================== -->
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ==================== 测试 ==================== -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- 公共库不发布 fat jar，仅作为依赖 jar 发布 -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

@@ -1,0 +1,1 @@
+errorCodeFilter=com.juny.mall.comm.dubbo.filter.ErrorCodeFilter

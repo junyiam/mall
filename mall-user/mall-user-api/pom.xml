@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.juny.mall</groupId>
+        <artifactId>mall-user</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mall-user-api</artifactId>
+    <packaging>jar</packaging>
+    <name>mall-user-api</name>
+    <description>用户服务 Dubbo 契约：接口、DTO、枚举</description>
+
+    <!-- 版本号统一由根 pom dependencyManagement 管理，本模块不声明任何 <version> -->
+
+    <dependencies>
+        <!-- Dubbo 注解：@DubboService 标注在接口上（可选），版本由根 pom 管理 -->
+        <!-- 注意：不引入 dubbo-spring-boot-starter，避免传递 Spring Boot 依赖 -->
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Jakarta Validation：DTO 参数校验注解 -->
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+
+        <!-- Lombok：编译期生成 getter/构造器（DTO 如果用 record 可省略） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.juny.mall</groupId>
+            <artifactId>mall-comm</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- 确保只发布 api jar，不打 fat jar -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

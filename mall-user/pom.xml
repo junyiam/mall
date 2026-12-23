@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- 用户域聚合工程：API 契约 + Provider 实现 -->
+    <parent>
+        <groupId>com.juny.mall</groupId>
+        <artifactId>mall</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mall-user</artifactId>
+    <packaging>pom</packaging>
+    <name>mall-user</name>
+    <description>用户域：Dubbo 契约（api）与服务实现（provider）</description>
+
+    <modules>
+        <module>mall-user-api</module>
+        <module>mall-user-provider</module>
+    </modules>
+</project>

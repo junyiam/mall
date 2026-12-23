@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mall-product-config
+data:
+  NACOS_HOST: "nacos.prod.svc.cluster.local"
+  NACOS_PORT: "8848"
+  MYSQL_HOST: "mysql-product.prod.svc.cluster.local"
+  MYSQL_PORT: "3306"
+  MYSQL_DB: "mall_product"
+  MYSQL_USER: "mall_rw"
+  REDIS_HOST: "redis.prod.svc.cluster.local"
+  ROCKETMQ_NAMESRV: "rocketmq-namesrv.prod.svc.cluster.local:9876"
+  ES_URIS: "http://elasticsearch.prod.svc.cluster.local:9200"
+  ES_USERNAME: "elastic"
+  DB_POOL_MAX: "30"
+  DB_POOL_MIN: "10"
+  TRACING_SAMPLE: "0.1"
+  JAVA_OPTS: "-Xms512m -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=200"

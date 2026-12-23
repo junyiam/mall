@@ -1,0 +1,380 @@
+name: mall
+
+networks:
+  mall-net:
+    driver: bridge
+    name: mall-net
+
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:
+  rocketmq-namesrv-logs:
+  rocketmq-broker-logs:
+  rocketmq-broker-store:
+  es-data:
+  kibana-data:
+  filebeat-data:
+
+services:
+  # ==================== RocketMQ 卷权限初始化 ====================
+  # 命名卷首次挂载为 root 所有，而 apache/rocketmq:5.3.2 以 UID 3000 运行，
+  # 直接启动 broker 会因无法写 store/logs 目录而退出。先用 root 容器修好属主。
+  rocketmq-init:
+    image: apache/rocketmq:5.3.2
+    container_name: mall-rocketmq-init
+    user: root
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        mkdir -p /namesrv-logs/rocketmqlogs /broker-logs/rocketmqlogs /broker-store
+        chown -R 3000:3000 /namesrv-logs /broker-logs /broker-store
+        chmod -R 755 /namesrv-logs /broker-logs /broker-store
+        echo "RocketMQ volumes initialized (uid 3000)."
+    volumes:
+      - rocketmq-namesrv-logs:/namesrv-logs
+      - rocketmq-broker-logs:/broker-logs
+      - rocketmq-broker-store:/broker-store
+    networks:
+      - mall-net
+
+  # ==================== MySQL 8.0（商品库） ====================
+  mysql-product:
+    image: mysql:8.0.36
+    container_name: mall-mysql-product
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: mall_product
+      MYSQL_USER: mall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-authentication-plugin=mysql_native_password
+      - --max_connections=500
+      - --innodb_buffer_pool_size=1G
+      - --slow_query_log=1
+      - --long_query_time=2
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init-sql:/docker-entrypoint-initdb.d:ro
+      # 强制客户端 utf8mb4，否则容器内 mysql 客户端默认 latin1，中文备注显示为 ???
+      - ./mysql/conf.d:/etc/mysql/conf.d:ro
+    ports:
+      - "3306:3306"
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ==================== Redis 7 ====================
+  redis:
+    image: redis:7.2-alpine
+    container_name: mall-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - "2gb"
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==================== Nacos MySQL ====================
+  nacos-mysql:
+    image: mysql:8.0.36
+    container_name: mall-nacos-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${NACOS_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: nacos_config
+      MYSQL_USER: nacos
+      MYSQL_PASSWORD: ${NACOS_MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - ./nacos-init-sql:/docker-entrypoint-initdb.d:ro
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${NACOS_MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ==================== Nacos 2.4.3 ====================
+  nacos-server:
+    image: nacos/nacos-server:v2.4.3
+    container_name: mall-nacos
+    restart: unless-stopped
+    depends_on:
+      nacos-mysql:
+        condition: service_healthy
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mall-nacos-mysql
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_DB_NAME: nacos_config
+      MYSQL_SERVICE_USER: nacos
+      MYSQL_SERVICE_PASSWORD: ${NACOS_MYSQL_PASSWORD}
+      # MySQL 8 默认 caching_sha2_password，非 SSL 连接需允许取回服务端公钥，否则启动报
+      # "Public Key Retrieval is not allowed"
+      MYSQL_SERVICE_DB_PARAM: "characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true"
+      JVM_XMS: 512m
+      JVM_XMX: 1g
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN}
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE}
+      TZ: Asia/Shanghai
+    volumes:
+      - nacos-data:/home/nacos/data
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+      - "9849:9849"
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8848/nacos/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ==================== RocketMQ NameServer ====================
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.2
+    container_name: mall-rocketmq-namesrv
+    restart: unless-stopped
+    depends_on:
+      rocketmq-init:
+        condition: service_completed_successfully
+    ports:
+      - "9876:9876"
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+      TZ: Asia/Shanghai
+    volumes:
+      - rocketmq-namesrv-logs:/home/rocketmq/logs
+    command: sh mqnamesrv
+    networks:
+      - mall-net
+    healthcheck:
+      # apache/rocketmq:5.3.2 镜像不含 netstat/ss，改用 bash 内置 /dev/tcp 探测
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/9876"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # ==================== RocketMQ Broker ====================
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.2
+    container_name: mall-rocketmq-broker
+    restart: unless-stopped
+    depends_on:
+      rocketmq-init:
+        condition: service_completed_successfully
+      rocketmq-namesrv:
+        condition: service_healthy
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+      - "10912:10912"
+    environment:
+      NAMESRV_ADDR: "mall-rocketmq-namesrv:9876"
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m"
+      TZ: Asia/Shanghai
+    volumes:
+      - rocketmq-broker-logs:/home/rocketmq/logs
+      - rocketmq-broker-store:/home/rocketmq/store
+      # 由 .env.<env> 中的 ROCKETMQ_BROKER_CONF 指定环境专属配置
+      # （dev/prod 使用容器名；宿主机 IDE 调试可指向 rocketmq/ide/broker.conf）
+      - ${ROCKETMQ_BROKER_CONF:-./rocketmq/broker.conf}:/home/rocketmq/broker.conf:ro
+    command: sh mqbroker -n mall-rocketmq-namesrv:9876 -c /home/rocketmq/broker.conf
+    networks:
+      - mall-net
+    healthcheck:
+      # apache/rocketmq:5.3.2 镜像不含 netstat/ss，改用 bash 内置 /dev/tcp 探测
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/10911"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ==================== RocketMQ Dashboard ====================
+  rocketmq-dashboard:
+    image: apacherocketmq/rocketmq-dashboard:latest
+    container_name: mall-rocketmq-dashboard
+    restart: unless-stopped
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+    ports:
+      - "9999:8080"
+    environment:
+      # 镜像默认端口在不同 tag 上可能为 8080/8082，这里固定为 8080 与端口映射一致
+      SERVER_PORT: "8080"
+      JAVA_OPTS: "-Drocketmq.namesrv.addr=mall-rocketmq-namesrv:9876 -Dcom.rocketmq.sendMessageWithVIPChannel=false"
+      TZ: Asia/Shanghai
+    networks:
+      - mall-net
+
+  # ==================== Elasticsearch 8 ====================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    container_name: mall-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ES_PASSWORD}
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      TZ: Asia/Shanghai
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u elastic:${ES_PASSWORD} http://localhost:9200/_cluster/health | grep -q 'green\\|yellow'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # ==================== Elasticsearch 初始化（设置 kibana_system 密码） ====================
+  # ELASTIC_PASSWORD 只会初始化 elastic 用户，内置的 kibana_system 用户没有密码，
+  # Kibana 直接启动会 401。该一次性服务在 ES 健康后重置 kibana_system 密码，正常退出即可。
+  elasticsearch-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    container_name: mall-elasticsearch-setup
+    restart: "no"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ES_PASSWORD: ${ES_PASSWORD}
+      KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        echo "Waiting for Elasticsearch..."
+        until curl -sf -u "elastic:$${ES_PASSWORD}" "http://mall-elasticsearch:9200/"; do
+          sleep 2
+        done
+        echo "Resetting kibana_system password..."
+        curl -sf -u "elastic:$${ES_PASSWORD}" -X POST \
+          "http://mall-elasticsearch:9200/_security/user/kibana_system/_password" \
+          -H "Content-Type: application/json" \
+          -d "{\"password\":\"$${KIBANA_SYSTEM_PASSWORD}\"}"
+        echo "Elasticsearch setup completed."
+    networks:
+      - mall-net
+
+  # ==================== Kibana ====================
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.13.4
+    container_name: mall-kibana
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      elasticsearch-setup:
+        condition: service_completed_successfully
+    environment:
+      ELASTICSEARCH_HOSTS: http://mall-elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+      xpack.security.enrollment.enabled: "false"
+      I18N_LOCALE: zh-CN
+      TZ: Asia/Shanghai
+    volumes:
+      - kibana-data:/usr/share/kibana/data
+    ports:
+      - "5601:5601"
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:5601/api/status"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # ==================== Filebeat（容器日志采集 → Elasticsearch） ====================
+  # 采集全部容器的 json-file 日志，经 add_docker_metadata 打上 container.name 标签，
+  # 写入 ES 的 filebeat-* 索引（data stream：filebeat-<版本>），Kibana 端按容器名检索应用日志。
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.13.4
+    container_name: mall-filebeat
+    restart: unless-stopped
+    # 挂载的配置文件权限宽松，关闭属主严格校验；读取 docker.sock 需 root
+    user: root
+    command: ["--strict.perms=false"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ES_PASSWORD: ${ES_PASSWORD}
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # registry 持久化，重启后不重复采集
+      - filebeat-data:/usr/share/filebeat/data
+    networks:
+      - mall-net
+
+  # ==================== Dubbo Admin（可选控制台，deploy.sh --with-admin 启用） ====================
+  dubbo-admin:
+    profiles: ["admin"]
+    image: apache/dubbo-admin:latest@sha256:3a4b6dc2b0778d6fbeda3687fd84a215dfd99a51b54a688f10d65af25a5a2640
+    container_name: mall-dubbo-admin
+    restart: unless-stopped
+    environment:
+      ADMIN_REGISTRY_ADDRESS: "nacos://mall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_CONFIG_CENTER: "nacos://mall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_METADATA_REPORT_ADDRESS: "nacos://mall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_ROOT_USER_NAME: ${DUBBO_ADMIN_USER:-root}
+      ADMIN_ROOT_USER_PASSWORD: ${DUBBO_ADMIN_PASSWORD:-root}
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      TZ: Asia/Shanghai
+    ports:
+      - "38080:38080"
+    networks:
+      - mall-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:38080/"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s

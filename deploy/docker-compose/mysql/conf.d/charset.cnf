@@ -1,0 +1,12 @@
+# 容器内无系统 locale，mysql 客户端的 character_set_client/results 回退为 latin1，
+# 查表/字段中文 COMMENT 与中文数据时显示为 ???（服务端本身已是 utf8mb4，存储未损坏）。
+# 这里强制所有客户端工具默认 utf8mb4；服务端字符集仍由 compose command 的
+# --character-set-server=utf8mb4 控制，本文件只补客户端侧。
+[client]
+default-character-set=utf8mb4
+
+[mysql]
+default-character-set=utf8mb4
+
+[mysqldump]
+default-character-set=utf8mb4

@@ -1,0 +1,56 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### CLAUDE ###
+CLAUDE.md
+
+### log ###
+*.log
+
+### docs ###
+docs/
+
+### local env & secrets ###
+.env
+.env.*
+!.env.example
+deploy/docker-compose/secrets/
+
+### deploy state ###
+deploy/docker-compose/.deploy-state/
+
+### count_code tools txt###
+code_stats.*
+count_code.*
+

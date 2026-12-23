@@ -1,0 +1,153 @@
+name: mall
+
+networks:
+  mall-net:
+    external: true
+    name: mall-net
+
+# 各应用公共环境变量；服务内可继续追加自己的 DB、端口与 JWT 配置
+x-app-env: &app-env
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+  NACOS_HOST: mall-nacos
+  NACOS_PORT: 8848
+  NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+  NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
+  REDIS_HOST: mall-redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  TRACING_SAMPLE: ${TRACING_SAMPLE:-0.1}
+
+x-app-restart: &app-restart
+  restart: unless-stopped
+  networks:
+    - mall-net
+  stop_grace_period: 40s
+
+services:
+  mall-product-provider:
+    <<: *app-restart
+    image: mall/mall-product-provider:${APP_VERSION:-latest}
+    container_name: mall-product-provider
+    environment:
+      <<: *app-env
+      WORKER_ID: ${WORKER_ID:-5}
+      MYSQL_HOST: mall-mysql-product
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_product
+      MYSQL_USER: mall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ROCKETMQ_NAMESRV: mall-rocketmq-namesrv:9876
+      ES_URIS: http://mall-elasticsearch:9200
+      ES_USERNAME: elastic
+      ES_PASSWORD: ${ES_PASSWORD}
+      DB_POOL_MAX: ${DB_POOL_MAX:-30}
+      DB_POOL_MIN: ${DB_POOL_MIN:-10}
+      JAVA_OPTS: "-Xms512m -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${PRODUCT_HTTP_PORT:-8082}:8082"
+      - "${PRODUCT_DUBBO_PORT:-50052}:50052"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  mall-user-provider:
+    <<: *app-restart
+    image: mall/mall-user-provider:${APP_VERSION:-latest}
+    container_name: mall-user-provider
+    environment:
+      <<: *app-env
+      WORKER_ID: ${WORKER_ID:-5}
+      MYSQL_HOST: mall-mysql-product
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_user
+      MYSQL_USER: mall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      DB_POOL_MAX: ${DB_POOL_MAX:-20}
+      DB_POOL_MIN: ${DB_POOL_MIN:-5}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${USER_HTTP_PORT:-8085}:8085"
+      - "${USER_DUBBO_PORT:-50053}:50053"
+      - "${USER_QOS_PORT:-22225}:22225"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  mall-inventory-provider:
+    <<: *app-restart
+    image: mall/mall-inventory-provider:${APP_VERSION:-latest}
+    container_name: mall-inventory-provider
+    environment:
+      <<: *app-env
+      WORKER_ID: ${INVENTORY_WORKER_ID:-605}
+      MYSQL_HOST: mall-mysql-product
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_inventory
+      MYSQL_USER: mall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ROCKETMQ_NAMESRV: mall-rocketmq-namesrv:9876
+      DB_POOL_MAX: ${DB_POOL_MAX:-30}
+      DB_POOL_MIN: ${DB_POOL_MIN:-10}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${INVENTORY_HTTP_PORT:-8086}:8086"
+      - "${INVENTORY_DUBBO_PORT:-50054}:50054"
+      - "${INVENTORY_QOS_PORT:-22227}:22227"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  mall-auth:
+    <<: *app-restart
+    image: mall/mall-auth:${APP_VERSION:-latest}
+    container_name: mall-auth
+    environment:
+      <<: *app-env
+      MYSQL_HOST: mall-mysql-product
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_auth
+      MYSQL_USER: mall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      DB_POOL_MAX: ${DB_POOL_MAX:-20}
+      DB_POOL_MIN: ${DB_POOL_MIN:-5}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${AUTH_HTTP_PORT:-8084}:8084"
+    depends_on:
+      mall-user-provider:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  mall-bff-admin:
+    <<: *app-restart
+    image: mall/mall-bff-admin:${APP_VERSION:-latest}
+    container_name: mall-bff-admin
+    environment:
+      <<: *app-env
+      # 必须与 mall-auth 使用同一 JWT_SECRET，否则验签失败
+      JWT_SECRET: ${JWT_SECRET}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${BFF_HTTP_PORT:-9801}:9801"
+      - "${BFF_QOS_PORT:-22224}:22224"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9801/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s

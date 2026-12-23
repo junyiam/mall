@@ -1,0 +1,22 @@
+# 构建产物（镜像内由 Maven 重新构建，避免本地 stale class 污染）
+**/target/
+
+# VCS 与 IDE
+.git/
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# 部署清单、本地环境变量与密钥（含 secrets/），镜像构建不需要且禁止进入上下文
+deploy/
+
+# 文档与杂项
+docs/
+README.md
+HELP.md
+.claude/
+*.log
+Dockerfile
+.dockerignore

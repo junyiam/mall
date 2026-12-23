@@ -1,0 +1,79 @@
+# application-dev.yml
+# 本地开发专用：覆盖生产环境的优雅上下线配置，打开 DEBUG/SQL 日志与全量采样。
+# 中间件地址一律走环境变量占位符且默认 localhost：IDE 本地运行（无 env）连本机
+# 映射端口；容器内运行时由 compose 注入服务名（如 mall-mysql-product）覆盖。
+# 密码通过环境变量传入，不写入此文件。
+
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_product}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:mall_rw}
+    password: ${MYSQL_PASSWORD:changeme_product}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: 2
+      timeout: 3s
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+
+dubbo:
+  application:
+    manual-register: false      # 开发环境自动注册，不等待 QoS online
+    qos-enable: false           # 开发环境关闭 QoS，避免端口冲突
+  registry:
+    # 鉴权凭据与 config-center 继承基础配置，此处只覆盖地址
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+  provider:
+    delay: 0                    # 立即发布，不延迟
+  protocol:
+    port: 50052
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV:localhost:9876}
+  producer:
+    group: mall-product-producer-dev-group
+    send-message-timeout: 3000
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+
+mall:
+  id:
+    worker-id: ${WORKER_ID:0}
+  cache:
+    product-ttl-minutes: 5      # 开发环境短 TTL，便于观察缓存失效
+    category-ttl-minutes: 2
+    brand-ttl-minutes: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  tracing:
+    sampling:
+      probability: 1.0          # 开发环境全量采样
+
+logging:
+  level:
+    root: INFO
+    com.juny.mall.product: DEBUG
+    org.apache.dubbo: INFO
+    org.apache.rocketmq: INFO
+    org.apache.ibatis: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}] %-5level %logger{36} - %msg%n"

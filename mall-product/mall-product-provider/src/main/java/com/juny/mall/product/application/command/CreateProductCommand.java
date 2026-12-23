@@ -1,0 +1,23 @@
+package com.juny.mall.product.application.command;
+
+
+import com.juny.mall.product.api.dto.comm.SkuDTO;
+
+import java.util.List;
+
+/**
+ *
+ * Created by jun.Y on 2026/12/11
+ */
+public record CreateProductCommand(
+        String productName,
+        Long categoryId,
+        Long brandId,
+        List<SkuDTO> skus
+) {
+    public CreateProductCommand {
+        if (skus == null) {
+            skus = List.of();
+        }
+    }
+}

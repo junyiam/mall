@@ -1,0 +1,22 @@
+mall:
+  auth:
+    jwt-secret: ${JWT_SECRET:dev-secret-must-be-at-least-32-bytes-long!!}
+    jwt-issuer: mall-auth
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+logging:
+  level:
+    com.juny.mall.bff.admin: DEBUG
+    org.springframework.security: DEBUG
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0

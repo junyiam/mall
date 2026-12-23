@@ -1,0 +1,73 @@
+server:
+  port: 9801
+  shutdown: graceful
+
+spring:
+  application:
+    name: mall-bff-admin
+  # 注意：profile 专属文件禁止再写 spring.profiles.active，
+  # 否则启动抛 InvalidConfigDataPropertyException；激活方式由环境变量 SPRING_PROFILES_ACTIVE 决定
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 3
+      timeout: 3s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 3s
+
+dubbo:
+  application:
+    name: ${spring.application.name}
+    qos-enable: true
+    qos-port: 22224
+    qos-accept-foreign-ip: false
+  registry:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    register-mode: instance
+    # Nacos 开启认证，注册/配置中心都需要凭据，否则 403
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  config-center:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  consumer:
+    protocol: tri
+    timeout: 3000
+    retries: 0
+    check: false
+    cluster: failfast
+
+mall:
+  auth:
+    jwt-secret: ${JWT_SECRET}          # 必须与 mall-auth 的 mall.auth.jwt-secret 一致
+    jwt-issuer: mall-auth              # 必须与 mall-auth 的 mall.auth.jwt-issuer 一致
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE:0.1}
+
+logging:
+  level:
+    root: INFO
+    com.juny.mall.bff.admin: INFO
+    org.springframework.security: WARN
+    org.apache.dubbo: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}] %-5level %logger{36} - %msg%n"

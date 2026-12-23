@@ -1,0 +1,90 @@
+# mall-order/src/main/resources/application-prod.yaml
+# 生产环境基础配置。敏感信息由 K8s Secret / Compose 环境变量注入。
+# 动态可调参数由 Nacos 的 mall-order-provider-prod.yaml 覆盖。
+
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_order}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&connectionCollation=utf8mb4_0900_ai_ci
+    username: ${MYSQL_USER:mall_rw}
+    password: ${MYSQL_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:50}
+      minimum-idle: ${DB_POOL_MIN:15}
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      register-mbeans: true
+
+dubbo:
+  application:
+    manual-register: true
+    qos-enable: true
+    qos-port: 22228
+    qos-accept-foreign-ip: false
+  protocol:
+    name: tri
+    port: 50055
+    threads: 200
+    accepts: 1000
+  registry:
+    address: nacos://${NACOS_HOST}:${NACOS_PORT:8848}
+    register-mode: instance
+    parameters:
+      namespace: ${NACOS_NAMESPACE:prod}
+  provider:
+    delay: -1                # 必须手动 QoS online，避免发布期间流量尖刺
+    validation: true
+    retries: 0
+    timeout: 5000
+  consumer:
+    check: false
+    retries: 0
+    cluster: failfast
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV}
+  producer:
+    group: mall-order-producer-group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    compress-msg-body-over-howmuch: 4096
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+mall:
+  order:
+    pay-timeout-minutes: ${PAY_TIMEOUT_MINUTES:30}
+    max-lines-per-order: 100
+
+management:
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      env: prod
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        dubbo.provider.duration: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE:0.05}
+
+logging:
+  level:
+    root: WARN
+    com.juny.mall.order.provider: INFO
+    com.juny.mall.comm: WARN
+    org.apache.dubbo: WARN
+    org.apache.rocketmq: WARN
+  file:
+    name: /app/logs/mall-order-provider.log
+    max-size: 200MB
+    max-history: 30
+    total-size-cap: 10GB

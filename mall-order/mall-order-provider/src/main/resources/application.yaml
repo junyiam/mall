@@ -1,0 +1,113 @@
+server:
+  port: 8087
+  shutdown: graceful
+
+spring:
+  application:
+    name: coermall-order-provider
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  main:
+    allow-bean-definition-overriding: true
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_order}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:mall_rw}
+    password: ${MYSQL_PASSWORD:}
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:30}
+      minimum-idle: ${DB_POOL_MIN:10}
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: OrderHikariPool
+
+# ==================== Dubbo Provider ====================
+dubbo:
+  application:
+    name: ${spring.application.name}
+    manual-register: true
+    qos-enable: true
+    qos-port: 22228
+    qos-accept-foreign-ip: false
+  protocol:
+    name: tri
+    port: 50055
+  registry:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    register-mode: instance
+  provider:
+    delay: -1
+    validation: true
+    retries: 0
+    timeout: 5000
+    token: false
+  consumer:
+    check: false
+    retries: 0
+    cluster: failfast
+    timeout: 3000
+
+# ==================== RocketMQ ====================
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV:localhost:9876}
+  producer:
+    group: mall-order-producer-group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    retry-times-when-send-async-failed: 2
+
+# ==================== MyBatis-Plus ====================
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.juny.mall.order.provider.infrastructure.persistence.po
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ==================== 业务配置 ====================
+mall:
+  id:
+    worker-id: ${WORKER_ID:200}
+  order:
+    pay-timeout-minutes: 30          # 支付超时时间，超时后自动取消
+    max-lines-per-order: 100         # 单订单最大明细数
+
+# ==================== 可观测性 ====================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE:0.1}
+
+logging:
+  level:
+    root: INFO
+    com.juny.mall.order.provider: INFO
+    org.apache.dubbo: WARN
+    org.apache.rocketmq: WARN
+    com.zaxxer.hikari: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}] %-5level %logger{36} - %msg%n"

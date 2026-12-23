@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_inventory}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:mall_rw}
+    password: ${MYSQL_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 3
+
+dubbo:
+  registry:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+  provider:
+    delay: 0
+    validation: true
+  qos:
+    enable: false
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV:localhost:9876}
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+mall:
+  id:
+    worker-id: ${WORKER_ID:600}
+  inventory:
+    low-stock-threshold: ${LOW_STOCK_THRESHOLD:10}
+
+logging:
+  level:
+    com.juny.mall.inventory.provider: DEBUG

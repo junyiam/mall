@@ -1,0 +1,130 @@
+# mall-inventory/src/main/resources/application-prod.yml
+# 生产环境基础配置。敏感信息（密码、Token）由环境变量注入，不在此文件出现。
+# 动态可调参数（连接池大小、阈值、采样率）由 Nacos 的 mall-inventory-prod.yaml 覆盖。
+
+server:
+  port: 8086
+  shutdown: graceful
+  undertow:
+    threads:
+      io: 8
+      worker: 64
+    buffer-size: 1024
+    direct-buffers: true
+
+spring:
+  application:
+    name: mall-inventory-provider
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_inventory}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&connectionCollation=utf8mb4_0900_ai_ci
+    username: ${MYSQL_USER:mall_rw}
+    password: ${MYSQL_PASSWORD}
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:50}
+      minimum-idle: ${DB_POOL_MIN:15}
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      pool-name: InventoryHikariPool
+      register-mbeans: true
+  main:
+    allow-bean-definition-overriding: true
+
+dubbo:
+  application:
+    name: mall-inventory-provider
+    manual-register: true
+    qos-enable: true
+    qos-port: 22227
+    qos-accept-foreign-ip: false
+  protocol:
+    name: tri
+    port: 50054
+    threads: 200
+    accepts: 1000
+  registry:
+    address: nacos://${NACOS_HOST}:${NACOS_PORT:8848}
+    register-mode: instance
+    # 与其他服务保持一致；只有全部服务使用同一 Nacos namespace 时才应配置 namespace
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  provider:
+    delay: -1
+    validation: true
+    retries: 0
+    timeout: 3000
+    token: false
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV}
+  producer:
+    group: mall-inventory-producer-group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    retry-times-when-send-async-failed: 2
+    compress-msg-body-over-howmuch: 4096
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.juny.mall.inventory.provider.infrastructure.persistence.po
+  configuration:
+    map-underscore-to-camel-case: true
+    # 生产关闭 SQL 打印
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+
+mall:
+  id:
+    worker-id: ${WORKER_ID:600}
+  inventory:
+    low-stock-threshold: ${LOW_STOCK_THRESHOLD:10}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      env: prod
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        dubbo.provider.duration: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE:0.05}
+
+logging:
+  level:
+    root: WARN
+    com.juny.mall.inventory.provider: INFO
+    com.juny.mall.comm: WARN
+    org.apache.dubbo: WARN
+    org.apache.rocketmq: WARN
+    com.zaxxer.hikari: WARN
+    com.baomidou.mybatisplus: WARN
+    org.springframework.jdbc: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}] %-5level %logger{36} - %msg%n"
+  file:
+    name: /app/logs/mall-inventory-provider.log
+    max-size: 200MB
+    max-history: 30
+    total-size-cap: 10GB

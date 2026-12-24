@@ -78,8 +78,8 @@ echo "=========================================="
 echo "[中间件]"
 
 MYSQL_ROOT_PW=$(grep '^MYSQL_ROOT_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)
-check "MySQL mall_product" \
-    "$(docker exec mall-mysql-product mysql -uroot -p"$MYSQL_ROOT_PW" -e 'SELECT 1' 2>/dev/null)" \
+check "MySQL" \
+    "$(docker exec mall-mysql-db mysql -uroot -p"$MYSQL_ROOT_PW" -e 'SELECT 1' 2>/dev/null)" \
     "1"
 
 REDIS_PW=$(grep '^REDIS_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)

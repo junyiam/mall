@@ -40,14 +40,13 @@ services:
     networks:
       - mall-net
 
-  # ==================== MySQL 8.0（商品库） ====================
+  # ==================== MySQL 8.0（五个业务库共用实例，库与授权见 init-sql/00） ====================
   mysql-product:
     image: mysql:8.0.36
-    container_name: mall-mysql-product
+    container_name: mall-mysql-db
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: mall_product
       MYSQL_USER: mall_rw
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       TZ: Asia/Shanghai

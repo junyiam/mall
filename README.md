@@ -312,11 +312,11 @@ docker compose --env-file .env.dev -f docker-compose.middleware.yml \
 
 ### 3.6 主要环境变量
 
-完整变量见 `deploy/docker-compose/.env.example`（本地 `.env.*` 已被 `.gitignore` 忽略，不入库）：
+环境变量由 `./deploy.sh -e dev|prod` 首次运行时自动生成到 `deploy/docker-compose/.env.<env>`（含随机密码，已被 `.gitignore` 忽略，不入库），后续可直接编辑该文件；主要变量如下：
 
 | 变量 | 用途 | 默认值 |
 |---|---|---|
-| `SPRING_PROFILES_ACTIVE` | 容器内 Spring profile，由 env 文件驱动：`.env.dev` 为 dev（Swagger 开放、DEBUG/SQL 日志、全量采样），`.env.prod` 为 prod；compose 缺省回退 prod | dev（`.env.example`）/ prod（未设置时） |
+| `SPRING_PROFILES_ACTIVE` | 容器内 Spring profile，由 env 文件驱动：`.env.dev` 为 dev（Swagger 开放、DEBUG/SQL 日志、全量采样），`.env.prod` 为 prod；compose 缺省回退 prod | dev（`.env.dev`）/ prod（`.env.prod`，未设置时回退 prod） |
 | `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 应用数据源（各业务库位于同一 MySQL 实例，账号 `mall_rw` 需具有对应库权限；`MYSQL_DB` 供支持该变量的服务覆盖库名） | localhost:3306；商品库 mall_product、库存库 mall_inventory；用户 mall_rw |
 | `JWT_SECRET` | JWT HS256 签名密钥，至少 32 字节；认证服务签发与 bff-admin 验签必须使用同一值 | 两个服务的 dev profile 内置相同本地默认值，prod 必须经环境变量注入 |
 | `REDIS_HOST/PORT/PASSWORD` | 缓存连接 | localhost:6379 |
@@ -397,7 +397,7 @@ cd deploy/docker-compose
 ./healthcheck.sh -e dev
 ```
 
-`docker-compose.app.yml` 复用外部网络 `mall-net`，通过容器名访问中间件（如 `mall-mysql-product`、`mall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
+`docker-compose.app.yml` 复用外部网络 `mall-net`，通过容器名访问中间件（如 `mall-mysql-db`、`mall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
 
 宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`INVENTORY_HTTP_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。库存服务的 `WORKER_ID` 默认使用 `605`，可通过 `INVENTORY_WORKER_ID` 单独覆盖，避免与商品等服务的发号器配置混用。
 

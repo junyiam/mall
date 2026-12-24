@@ -1,0 +1,15 @@
+-- 1. 创建各个微服务独立的数据库
+CREATE DATABASE IF NOT EXISTS mall_user DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE IF NOT EXISTS mall_auth DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE IF NOT EXISTS mall_product DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE IF NOT EXISTS mall_inventory DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE IF NOT EXISTS mall_order DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+-- 2. 为业务应用用户分配对应数据库的最小权限
+GRANT ALL PRIVILEGES ON mall_user.* TO 'mall_rw'@'%';
+GRANT ALL PRIVILEGES ON mall_auth.* TO 'mall_rw'@'%';
+GRANT ALL PRIVILEGES ON mall_product.* TO 'mall_rw'@'%';
+GRANT ALL PRIVILEGES ON mall_inventory.* TO 'mall_rw'@'%';
+GRANT ALL PRIVILEGES ON mall_order.* TO 'mall_rw'@'%';
+
+FLUSH PRIVILEGES;

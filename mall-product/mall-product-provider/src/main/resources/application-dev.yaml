@@ -1,7 +1,7 @@
 # application-dev.yml
 # 本地开发专用：覆盖生产环境的优雅上下线配置，打开 DEBUG/SQL 日志与全量采样。
 # 中间件地址一律走环境变量占位符且默认 localhost：IDE 本地运行（无 env）连本机
-# 映射端口；容器内运行时由 compose 注入服务名（如 mall-mysql-product）覆盖。
+# 映射端口；容器内运行时由 compose 注入服务名（如 mall-mysql-db）覆盖。
 # 密码通过环境变量传入，不写入此文件。
 
 spring:

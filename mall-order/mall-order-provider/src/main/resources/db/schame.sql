@@ -3,8 +3,7 @@ DATABASE IF NOT EXISTS `mall_order`
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_0900_ai_ci;
 
-USE
-`mall_order`;
+USE `mall_order`;
 
 -- 订单主表：按 user_id 分片，当前单库
 CREATE TABLE `t_order`

@@ -1,10 +1,9 @@
 CREATE
-DATABASE IF NOT EXISTS `mall_product_db`
+DATABASE IF NOT EXISTS `mall_product`
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_0900_ai_ci;
 
-USE
-`mall_product_db`;
+USE `mall_product`;
 
 CREATE TABLE `t_product`
 (

@@ -7,12 +7,9 @@ DATABASE IF NOT EXISTS `mall_user`
 
 USE `mall_user`;
 
--- 应用账号授权：与 mall_product / mall_auth 一致，mall_rw 访问用户库
-GRANT ALL PRIVILEGES ON `mall_user`.* TO 'mall_rw'@'%';
-
 -- ------------------------------------ 前端用户相关表 -----------------------------------------------------
 
-CREATE TABLE `t_customer`
+CREATE TABLE IF NOT EXISTS `t_customer`
 (
     `id`              BIGINT UNSIGNED  NOT NULL COMMENT '消费者ID，雪花算法生成',
     `customer_no`     VARCHAR(32) NOT NULL COMMENT '会员号，对外展示，如 M20261213000001',
@@ -42,7 +39,7 @@ CREATE TABLE `t_customer`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='C端消费者表';
 
-CREATE TABLE `t_customer_social`
+CREATE TABLE IF NOT EXISTS `t_customer_social`
 (
     `id`          BIGINT UNSIGNED NOT NULL COMMENT '主键，雪花',
     `customer_id` BIGINT UNSIGNED NOT NULL COMMENT '消费者ID',
@@ -61,7 +58,7 @@ CREATE TABLE `t_customer_social`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='C端第三方登录绑定表';
 
-CREATE TABLE `t_customer_address`
+CREATE TABLE IF NOT EXISTS `t_customer_address`
 (
     `id`             BIGINT UNSIGNED  NOT NULL COMMENT '地址ID，雪花',
     `customer_id`    BIGINT UNSIGNED  NOT NULL COMMENT '消费者ID',
@@ -86,7 +83,7 @@ CREATE TABLE `t_customer_address`
 
 -- ------------------------------------ 后台管理员相关表 ---------------------------------------------------
 
-CREATE TABLE `t_admin_user`
+CREATE TABLE IF NOT EXISTS `t_admin_user`
 (
     `id`            BIGINT UNSIGNED  NOT NULL COMMENT '管理员ID，雪花',
     `username`      VARCHAR(64)  NOT NULL COMMENT '登录名',
@@ -114,7 +111,7 @@ CREATE TABLE `t_admin_user`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='后台管理员表';
 
-CREATE TABLE `t_admin_role`
+CREATE TABLE IF NOT EXISTS `t_admin_role`
 (
     `id`          BIGINT UNSIGNED  NOT NULL COMMENT '角色ID，雪花',
     `role_code`   VARCHAR(64) NOT NULL COMMENT '角色编码，如 SUPER_ADMIN、PRODUCT_OPERATOR',
@@ -130,7 +127,7 @@ CREATE TABLE `t_admin_role`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='后台角色表';
 
-CREATE TABLE `t_admin_permission`
+CREATE TABLE IF NOT EXISTS `t_admin_permission`
 (
     `id`              BIGINT UNSIGNED  NOT NULL COMMENT '权限ID，雪花',
     `permission_code` VARCHAR(64) NOT NULL COMMENT '权限点，如 product:CREATE',
@@ -147,7 +144,7 @@ CREATE TABLE `t_admin_permission`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='后台权限点表';
 
-CREATE TABLE `t_admin_user_role`
+CREATE TABLE IF NOT EXISTS `t_admin_user_role`
 (
     `id`         BIGINT UNSIGNED NOT NULL COMMENT '主键，雪花',
     `admin_id`   BIGINT UNSIGNED NOT NULL COMMENT '管理员ID',
@@ -159,7 +156,7 @@ CREATE TABLE `t_admin_user_role`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='管理员角色关联表';
 
-CREATE TABLE `t_admin_role_permission`
+CREATE TABLE IF NOT EXISTS `t_admin_role_permission`
 (
     `id`            BIGINT UNSIGNED NOT NULL COMMENT '主键，雪花',
     `role_id`       BIGINT UNSIGNED NOT NULL COMMENT '角色ID',
@@ -170,3 +167,4 @@ CREATE TABLE `t_admin_role_permission`
     KEY             `idx_permission_id` (`permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='角色权限关联表';
+

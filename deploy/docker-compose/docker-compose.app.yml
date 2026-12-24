@@ -31,7 +31,7 @@ services:
     environment:
       <<: *app-env
       WORKER_ID: ${WORKER_ID:-5}
-      MYSQL_HOST: mall-mysql-product
+      MYSQL_HOST: mall-mysql-db
       MYSQL_PORT: 3306
       MYSQL_DB: mall_product
       MYSQL_USER: mall_rw
@@ -60,7 +60,7 @@ services:
     environment:
       <<: *app-env
       WORKER_ID: ${WORKER_ID:-5}
-      MYSQL_HOST: mall-mysql-product
+      MYSQL_HOST: mall-mysql-db
       MYSQL_PORT: 3306
       MYSQL_DB: mall_user
       MYSQL_USER: mall_rw
@@ -86,7 +86,7 @@ services:
     environment:
       <<: *app-env
       WORKER_ID: ${INVENTORY_WORKER_ID:-605}
-      MYSQL_HOST: mall-mysql-product
+      MYSQL_HOST: mall-mysql-db
       MYSQL_PORT: 3306
       MYSQL_DB: mall_inventory
       MYSQL_USER: mall_rw
@@ -112,7 +112,7 @@ services:
     container_name: mall-auth
     environment:
       <<: *app-env
-      MYSQL_HOST: mall-mysql-product
+      MYSQL_HOST: mall-mysql-db
       MYSQL_PORT: 3306
       MYSQL_DB: mall_auth
       MYSQL_USER: mall_rw

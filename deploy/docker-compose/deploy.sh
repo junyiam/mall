@@ -229,7 +229,7 @@ wait_healthy() {
     warn "${container} 在 ${timeout}s 内未就绪（当前: ${status:-unknown}），继续部署应用"
 }
 
-wait_healthy mall-mysql-product 180
+wait_healthy mall-mysql-db 180
 wait_healthy mall-nacos 180
 wait_healthy mall-redis 120
 

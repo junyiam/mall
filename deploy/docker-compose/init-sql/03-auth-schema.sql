@@ -5,7 +5,7 @@ DATABASE IF NOT EXISTS `mall_auth`
 
 USE `mall_auth`;
 
-CREATE TABLE `t_admin_login_log`
+CREATE TABLE IF NOT EXISTS `t_admin_login_log`
 (
     `id`          BIGINT UNSIGNED  NOT NULL COMMENT '日志ID，雪花',
     `admin_id`    BIGINT UNSIGNED  NULL     DEFAULT NULL COMMENT '管理员ID，失败时可能为空',
@@ -23,7 +23,7 @@ CREATE TABLE `t_admin_login_log`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='后台管理员登录日志表';
 
-CREATE TABLE `t_customer_login_log`
+CREATE TABLE IF NOT EXISTS `t_customer_login_log`
 (
     `id`          BIGINT UNSIGNED  NOT NULL COMMENT '日志ID，雪花',
     `customer_id` BIGINT UNSIGNED  NULL     DEFAULT NULL COMMENT '消费者ID，失败时可能为空',
@@ -42,7 +42,7 @@ CREATE TABLE `t_customer_login_log`
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='C端登录日志表';
 
-CREATE TABLE `t_customer_refresh_token`
+CREATE TABLE IF NOT EXISTS `t_customer_refresh_token`
 (
     `id`          BIGINT UNSIGNED  NOT NULL COMMENT '主键，雪花',
     `customer_id` BIGINT UNSIGNED  NOT NULL COMMENT '消费者ID',
@@ -57,6 +57,3 @@ CREATE TABLE `t_customer_refresh_token`
     KEY           `idx_customer_client` (`customer_id`, `client_type`, `revoked`, `expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='C端刷新令牌表';
--- 应用账号授权：与 mall_product / mall_user 一致，mall_rw 同时访问认证库
-GRANT ALL PRIVILEGES ON `mall_auth`.* TO 'mall_rw'@'%';
-FLUSH PRIVILEGES;

@@ -412,7 +412,7 @@ cd deploy/docker-compose
 
 - `rocketmq-init`：以 root 修复 RocketMQ 命名卷属主为 UID 3000（镜像内运行用户），NameServer/Broker 等待其成功退出后启动
 - `elasticsearch-setup`：ES 健康后重置内置 `kibana_system` 用户密码，Kibana 等待其成功退出后启动
-- MySQL 首次启动自动执行 `init-sql/`、`nacos-init-sql/` 下的建表脚本
+- MySQL（容器名 `mall-mysql-db`，宿主端口 3306）仅在数据卷为空的首次启动时，按文件名顺序自动执行 `init-sql/` 下脚本：`00-init-databases.sql` 统一创建 `mall_user`/`mall_auth`/`mall_product`/`mall_inventory`/`mall_order` 五个库并向应用账号 `mall_rw` 授权，随后各编号脚本完成建表与种子数据灌入；建表语句均使用 `CREATE ... IF NOT EXISTS`、种子数据使用 `INSERT IGNORE`，可重复执行。`nacos-init-sql/` 负责初始化 Nacos 配置库。**已有数据卷不会重跑初始化脚本**，脚本变更后需手动补录，或删除 `mall_mysql-data` 卷后重建容器
 
 ### 4.4 Kubernetes 部署
 
@@ -453,7 +453,7 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 | 9801 | mall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
 | 50052 / 50053 / 50054 | Dubbo Triple | 分别对应 product-provider / user-provider / inventory-provider |
 | 22224 / 22225 / 22227 | Dubbo QoS | 分别对应 bff-admin / user-provider / inventory-provider；inventory dev 关闭 QoS |
-| 3306 | MySQL（`mall_product` / `mall_user` / `mall_auth` / `mall_inventory`） | |
+| 3306 | MySQL `mall-mysql-db`（`mall_user` / `mall_auth` / `mall_product` / `mall_inventory` / `mall_order`） | 五库共用同一实例，应用账号 `mall_rw` |
 | 6379 | Redis | |
 | 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |
 | 9876 | RocketMQ NameServer | |

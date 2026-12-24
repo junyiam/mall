@@ -40,7 +40,7 @@ services:
     networks:
       - mall-net
 
-  # ==================== MySQL 8.0（五个业务库共用实例，库与授权见 init-sql/00） ====================
+  # ==================== MySQL 8.0） ====================
   mysql-product:
     image: mysql:8.0.36
     container_name: mall-mysql-db

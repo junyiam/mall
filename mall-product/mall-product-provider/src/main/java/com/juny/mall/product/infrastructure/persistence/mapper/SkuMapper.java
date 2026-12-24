@@ -27,6 +27,13 @@ public interface SkuMapper extends BaseMapper<SkuPO> {
             """)
     List<SkuPO> selectAdminSkusByProductId(@Param("productId") Long productId);
 
+    @Select("""
+            SELECT id, product_id, sku_code, sku_name, price, market_price,
+                   sku_image, attributes, status
+            FROM t_sku
+            WHERE id = #{skuId} AND deleted = 0       
+            """)
+    SkuPO selectSnapshotById(@Param("skuId") Long skuId);
 
     @Update("""
             UPDATE t_sku

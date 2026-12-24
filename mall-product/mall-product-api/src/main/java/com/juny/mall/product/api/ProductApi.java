@@ -2,10 +2,7 @@ package com.juny.mall.product.api;
 
 
 import com.juny.mall.product.api.dto.request.*;
-import com.juny.mall.product.api.dto.response.BatchUpdatePriceResponse;
-import com.juny.mall.product.api.dto.response.ListAdminSkusResponse;
-import com.juny.mall.product.api.dto.response.ProductDetailResponse;
-import com.juny.mall.product.api.dto.response.ProductPageResponse;
+import com.juny.mall.product.api.dto.response.*;
 
 /**
  * 商品域 Dubbo 契约。
@@ -30,6 +27,8 @@ public interface ProductApi {
     ProductDetailResponse offShelfProduct(OffShelfProductRequest request);
 
     ProductDetailResponse getProduct(GetProductRequest request);
+
+    SkuDetailResponse getSku(GetSkuRequest request);
 
     ProductPageResponse listProducts(ListProductRequest request);
 

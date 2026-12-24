@@ -1,0 +1,150 @@
+package com.juny.mall.order.provider.application.service;
+
+
+import com.juny.mall.comm.exception.BizException;
+import com.juny.mall.comm.exception.SystemException;
+import com.juny.mall.comm.id.SnowflakeIdGenerator;
+import com.juny.mall.order.api.dto.response.OrderDetailResponse;
+import com.juny.mall.order.provider.application.assembler.OrderAssembler;
+import com.juny.mall.order.provider.application.command.CreateOrderCommand;
+import com.juny.mall.order.provider.application.port.AddressPort;
+import com.juny.mall.order.provider.application.port.InventoryPort;
+import com.juny.mall.order.provider.application.port.ProductQueryPort;
+import com.juny.mall.order.provider.domain.model.aggregate.Order;
+import com.juny.mall.order.provider.domain.model.aggregate.OrderItem;
+import com.juny.mall.order.provider.domain.model.valueobject.Money;
+import com.juny.mall.order.provider.domain.model.valueobject.OrderNo;
+import com.juny.mall.order.provider.domain.model.valueobject.ReceiverInfo;
+import com.juny.mall.order.provider.domain.repository.OrderRepository;
+import com.juny.mall.order.provider.exception.OrderErrorCode;
+import com.juny.mall.order.provider.infrastructure.id.OrderNoGenerator;
+import com.juny.mall.order.provider.infrastructure.mq.producer.OrderEventPublisher;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 订单创建用例。
+ * <p>
+ * <b>核心链路</b>：
+ * <ol>
+ *     <li>幂等检查：userId + idempotencyKey 已存在直接返回</li>
+ *     <li>查收货地址、查商品信息快照</li>
+ *     <li>加行锁锁定库存（调 inventory-service，同步 ）</li>
+ *     <li>本地事务：插入主表 + 明细表</li>
+ *     <li>afterCommit：发 OrderCreatedEvent (通知履约/积分等旁路)</li>
+ * </ol>
+ * <b>库存锁定与订单插入顺序</b>：先锁定库存再插订单——
+ * 库存不足立即失败，不产生脏订单。若订单插入失败（如 order_no 冲突），
+ * 在 catch 中释放已锁定的库存。
+ * <b>幂等</b>：库存锁定的幂等键为 {@code orderId}（雪花 ID 在订单创建前生成），
+ * 重复的 lockStock 调用不会重复扣减。
+ * <b>超时取消</b>：创建成功后延迟消息（30 分钟），到期未支付自动取消。
+ * <p>
+ * Created by jun.Y on 2026/12/24
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class OrderCreateAppService {
+
+    private static final int PAY_TIMEOUT_MINUTES = 30;
+
+    private final OrderRepository orderRepository;
+    private final InventoryPort inventoryPort;
+    private final AddressPort addressPort;
+    private final ProductQueryPort productQueryPort;
+    private final OrderNoGenerator orderNoGenerator;
+    private final SnowflakeIdGenerator idGen;
+    private final OrderEventPublisher eventPublisher;
+
+    @Transactional(rollbackFor = Exception.class)
+    public OrderDetailResponse createOrder(CreateOrderCommand cmd) {
+        // 1. 幂等检查
+        Optional<Order> existing = orderRepository.findByUserIdAndIdempotencyKey(
+                cmd.userId(), cmd.idempotencyKey());
+        if (existing.isPresent()) {
+            log.info("order create idempotent hit, userId={}, key={}",
+                    cmd.userId(), cmd.idempotencyKey());
+            return OrderAssembler.INSTANCE.toDetailResponse(existing.get());
+        }
+
+        // 2. 校验收货地址
+        ReceiverInfo receiver = addressPort.getReceiverInfo(
+                cmd.userId(), cmd.addressId());
+        if (receiver == null) {
+            throw new BizException(OrderErrorCode.ADDRESS_INVALID);
+        }
+
+        // 3. 查商品信息，构建订单明细快照
+        // 先分配 orderId，作为库存锁定的幂等键
+        Long orderId = idGen.nextId();
+        String orderNo = orderNoGenerator.nextOrderNo();
+        List<OrderItem> items = new ArrayList<>(cmd.lines().size());
+        for (CreateOrderCommand.OrderLine line : cmd.lines()) {
+            ProductQueryPort.ProductSkuSnapshot sku = productQueryPort.getSku(line.skuId());
+            if (sku == null) {
+                throw new BizException(OrderErrorCode.ORDER_PARAM_INVALID);
+            }
+            items.add(OrderItem.create(
+                    idGen.nextId(), sku.skuId(), sku.skuName(),
+                    sku.skuImage(), sku.attributes(),
+                    Money.of(sku.price()), line.quantity()));
+        }
+
+        // 4. 锁定库存（同步 Dubbo，失败抛 INVENTORY_LOCK_FAILED）
+        // 锁定的幂等键是 orderId——重复调用不会重复扣减
+        for (OrderItem item : items) {
+            inventoryPort.lockStock(item.getSkuId(), item.getQuantity(), orderId);
+        }
+
+        // 5. 构建聚合根并落库
+        LocalDateTime payDeadline = LocalDateTime.now()
+                .plusMinutes(PAY_TIMEOUT_MINUTES);
+        Order order = Order.create(
+                cmd.userId(), cmd.idempotencyKey(), new OrderNo(orderNo),
+                items, Money.zero(), Money.zero(), receiver,
+                cmd.remark(), payDeadline);
+        order.assignId(orderId);
+
+        try {
+            orderRepository.add(order);
+        } catch (Exception e) {
+            // 订单插入失败：释放已锁定的库存
+            releaseLockedStock(order, "order persist failed");
+            throw new SystemException(OrderErrorCode.ORDER_DB_ERROR, e);
+        }
+
+        // 6. 发事件：OrderCreatedEvent + 延迟取消消息
+        eventPublisher.publishOrderCreated(order);
+
+        log.info("order created, orderId={}, orderNo={}, userId={}, payAmount={}",
+                order.getId(), order.getOrderNo().value(),
+                order.getUserId(), order.getPayAmount().amount());
+
+        return OrderAssembler.INSTANCE.toDetailResponse(order);
+    }
+
+    /**
+     * 补偿释放：订单创建失败时释放已锁定的库存
+     */
+    private void releaseLockedStock(Order order, String reason) {
+        for (OrderItem item : order.getItems()) {
+            try {
+                inventoryPort.releaseStock(
+                        item.getSkuId(), item.getQuantity(), order.getId());
+            } catch (Exception e) {
+                log.error("compensate release stock failed, orderId={}, skuId={}, " +
+                                "qty={}, reason={}",
+                        order.getId(), item.getSkuId(), item.getQuantity(), reason, e);
+                // 记录日志，由对账任务兜底
+            }
+        }
+    }
+}

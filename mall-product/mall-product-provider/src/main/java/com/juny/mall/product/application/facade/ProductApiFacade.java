@@ -5,10 +5,7 @@ import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.comm.exception.SystemException;
 import com.juny.mall.product.api.ProductApi;
 import com.juny.mall.product.api.dto.request.*;
-import com.juny.mall.product.api.dto.response.BatchUpdatePriceResponse;
-import com.juny.mall.product.api.dto.response.ListAdminSkusResponse;
-import com.juny.mall.product.api.dto.response.ProductDetailResponse;
-import com.juny.mall.product.api.dto.response.ProductPageResponse;
+import com.juny.mall.product.api.dto.response.*;
 import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductApiConverter;
 import com.juny.mall.product.application.command.CreateProductCommand;
@@ -107,6 +104,13 @@ public class ProductApiFacade implements ProductApi {
         requireRequest(request, "getProduct");
         return execute("getProduct", request.productId(),
                 () -> queryAppService.getProduct(request.productId()));
+    }
+
+    @Override
+    public SkuDetailResponse getSku(GetSkuRequest request) {
+        requireRequest(request, "getSku");
+        return execute("getSku", request.skuId(),
+                () -> queryAppService.getSku(request.skuId()));
     }
 
     @Override

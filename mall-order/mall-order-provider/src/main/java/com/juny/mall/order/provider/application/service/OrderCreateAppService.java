@@ -19,9 +19,11 @@ import com.juny.mall.order.provider.domain.model.valueobject.OrderNo;
 import com.juny.mall.order.provider.domain.model.valueobject.ReceiverInfo;
 import com.juny.mall.order.provider.domain.repository.OrderRepository;
 import com.juny.mall.order.provider.exception.OrderErrorCode;
+import com.juny.mall.order.provider.infrastructure.persistence.repository.OrderFlowRecorder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,8 +64,10 @@ public class OrderCreateAppService {
     private final ProductQueryPort productQueryPort;
     private final OrderNoPort orderNoGenerator;
     private final SnowflakeIdGenerator idGen;
+    private final OrderFlowRecorder flowRecorder;
     private final OrderEventPort eventPublisher;
     private final Clock clock;
+
 
     /**
      * 支付超时分钟数，与延迟取消消息使用同一配置。
@@ -89,10 +93,11 @@ public class OrderCreateAppService {
             throw new BizException(OrderErrorCode.ADDRESS_INVALID);
         }
 
-        // 3. 查商品信息，构建订单明细快照
-        // 先分配 orderId，作为库存锁定的幂等键
+        // 3. 预分配 orderId 和 orderNo：orderId 作为库存锁定的幂等键
         Long orderId = idGen.nextId();
         String orderNo = orderNoGenerator.nextOrderNo();
+
+        // 4. 查商品信息，构建订单明细快照
         List<OrderItem> items = new ArrayList<>(cmd.lines().size());
         for (CreateOrderCommand.OrderLine line : cmd.lines()) {
             ProductQueryPort.ProductSkuSnapshot sku = productQueryPort.getSku(line.skuId());
@@ -105,7 +110,7 @@ public class OrderCreateAppService {
                     Money.of(sku.price()), line.quantity()));
         }
 
-        // 4. 锁定库存（同步 Dubbo，失败抛 INVENTORY_LOCK_FAILED）
+        // 5. 锁定库存（同步 Dubbo，失败抛 INVENTORY_LOCK_FAILED）
         // 锁定的幂等键是 orderId——重复调用不会重复扣减
         for (OrderItem item : items) {
             inventoryPort.lockStock(item.getSkuId(), item.getQuantity(), orderId);
@@ -122,18 +127,40 @@ public class OrderCreateAppService {
 
         try {
             orderRepository.add(order);
+        } catch (DuplicateKeyException e) {
+            // 并发幂等命中：另一个请求已用同一 userId + idempotencyKey 创建订单
+            log.info("order create concurrent idempotent hit, userId={}, key={}",
+                    cmd.userId(), cmd.idempotencyKey());
+            releaseLockedStock(items, orderId, "concurrent idempotent hit");
+            Order existingOrder = orderRepository.findByUserIdAndIdempotencyKey(cmd.userId(), cmd.idempotencyKey())
+                    .orElseThrow(() -> new SystemException(
+                            OrderErrorCode.ORDER_DB_ERROR));
+            return OrderAssembler.INSTANCE.toDetailResponse(existingOrder);
         } catch (Exception e) {
-            // 订单插入失败：释放已锁定的库存
-            releaseLockedStock(order, "order persist failed");
+            // 订单插入失败：释放已锁定的库存后重新抛出
+            log.error("order persist failed, orderId={}, orderNo={}",
+                    orderId, orderNo, e);
+            releaseLockedStock(items, orderId, "order persist failed");
             throw new SystemException(OrderErrorCode.ORDER_DB_ERROR, e);
         }
 
-        // 6. 发事件：OrderCreatedEvent + 延迟取消消息
+        // 7. 写操作流水：CREATE，fromStatus=null，toStatus=PENDING_PAYMENT
+        flowRecorder.record(
+                order.getId(),
+                order.getOrderNo().value(),
+                "CREATE",
+                null,
+                "PENDING_PAYMENT",
+                cmd.idempotencyKey(),
+                cmd.userId(),
+                null);
+
+        // 8. 发事件： afterCommit 发送OrderCreatedEvent + 30 分钟 延迟取消消息
         eventPublisher.publishOrderCreated(order);
 
-        log.info("order created, orderId={}, orderNo={}, userId={}, payAmount={}",
-                order.getId(), order.getOrderNo().value(),
-                order.getUserId(), order.getPayAmount().amount());
+        log.info("order created, orderId={}, orderNo={}, userId={}, itemCount={}, payAmount={}",
+                order.getId(), order.getOrderNo().value(), order.getUserId(),
+                order.getItems().size(), order.getPayAmount().amount());
 
         return OrderAssembler.INSTANCE.toDetailResponse(order);
     }
@@ -141,15 +168,15 @@ public class OrderCreateAppService {
     /**
      * 补偿释放：订单创建失败时释放已锁定的库存
      */
-    private void releaseLockedStock(Order order, String reason) {
-        for (OrderItem item : order.getItems()) {
+    private void releaseLockedStock(List<OrderItem> items, Long orderId, String reason) {
+        for (OrderItem item : items) {
             try {
                 inventoryPort.releaseStock(
-                        item.getSkuId(), item.getQuantity(), order.getId());
+                        item.getSkuId(), item.getQuantity(), orderId);
             } catch (Exception e) {
                 log.error("compensate release stock failed, orderId={}, skuId={}, " +
                                 "qty={}, reason={}",
-                        order.getId(), item.getSkuId(), item.getQuantity(), reason, e);
+                        orderId, item.getSkuId(), item.getQuantity(), reason, e);
                 // 记录日志，由对账任务兜底
             }
         }

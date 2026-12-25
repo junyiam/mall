@@ -12,6 +12,7 @@ import com.juny.mall.order.provider.domain.model.aggregate.OrderItem;
 import com.juny.mall.order.provider.domain.model.enums.OrderStatus;
 import com.juny.mall.order.provider.domain.repository.OrderRepository;
 import com.juny.mall.order.provider.exception.OrderErrorCode;
+import com.juny.mall.order.provider.infrastructure.persistence.repository.OrderFlowRecorder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class OrderPayAppService {
 
     private final OrderRepository orderRepository;
     private final InventoryPort inventoryPort;
+    private final OrderFlowRecorder flowRecorder;
     private final OrderEventPort eventPublisher;
     private final Clock clock;
 
@@ -65,6 +67,11 @@ public class OrderPayAppService {
             inventoryPort.confirmStock(
                     item.getSkuId(), item.getQuantity(), orderId);
         }
+
+        // 写操作流水：PENDING_PAYMENT → PAID
+        flowRecorder.record(orderId, order.getOrderNo().value(),
+                "PAY", "PENDING_PAYMENT", "PAID",
+                null, null, null);
 
         // 发布订单已支付事件
         eventPublisher.publishOrderPaid(order);

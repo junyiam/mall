@@ -10,7 +10,6 @@ import com.juny.mall.user.api.dto.response.*;
 import com.juny.mall.user.application.service.UserProfileAppService;
 import com.juny.mall.user.exception.UserErrorCode;
 import com.juny.mall.user.infrastructure.persistence.po.AdminUserPO;
-import com.juny.mall.user.infrastructure.persistence.po.CustomerAddressPO;
 import com.juny.mall.user.infrastructure.persistence.po.CustomerPO;
 import com.juny.mall.user.repository.UserRepository;
 import com.juny.mall.user.service.AddressAppService;
@@ -42,6 +41,7 @@ import java.util.function.Supplier;
                 // 读操作幂等，允许一次重试（超时沿用类级 1000ms）
                 @Method(name = "getUser", retries = 1),
                 @Method(name = "listAddresses", retries = 1),
+                @Method(name = "getUserAddress", retries = 1),
                 // 写操作放宽到 2000ms，仍不重试
                 @Method(name = "updateProfile", timeout = 2000),
                 @Method(name = "changePassword", timeout = 2000),

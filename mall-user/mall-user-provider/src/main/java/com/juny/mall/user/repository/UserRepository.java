@@ -47,7 +47,7 @@ public interface UserRepository {
 
     void clearDefaultAddress(Long customerId);
 
-    /** 按地址ID查询音箱地址， 校验归属*/
+    /** 按地址ID查询收货地址，校验归属 */
     CustomerAddressPO findAddressById(Long customerId, Long addressId);
 
     /** 更新地址信息 */

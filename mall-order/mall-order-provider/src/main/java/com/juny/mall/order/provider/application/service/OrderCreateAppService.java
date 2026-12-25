@@ -108,7 +108,7 @@ public class OrderCreateAppService {
         for (CreateOrderCommand.OrderLine line : cmd.lines()) {
             ProductQueryPort.ProductSkuSnapshot sku = productQueryPort.getSku(line.skuId());
             if (sku == null) {
-                throw new BizException(OrderErrorCode.ORDER_PARAM_INVALID);
+                throw new BizException(OrderErrorCode.SKU_NOT_FOUND);
             }
             items.add(OrderItem.create(
                     idGen.nextId(), sku.skuId(), sku.skuName(),
@@ -116,13 +116,22 @@ public class OrderCreateAppService {
                     Money.of(sku.price()), line.quantity()));
         }
 
-        // 5. 锁定库存（同步 Dubbo，失败抛 INVENTORY_LOCK_FAILED）
-        // 锁定的幂等键是 orderId——重复调用不会重复扣减
-        for (OrderItem item : items) {
-            inventoryPort.lockStock(item.getSkuId(), item.getQuantity(), orderId);
+        // 5. 锁定库存（同步 Dubbo）
+        // 任意 SKU 锁定失败立即抛出，已锁定的需补偿释放
+        List<OrderItem> lockedItems = new ArrayList<>(items.size());
+        try {
+            for (OrderItem item : items) {
+                inventoryPort.lockStock(
+                        item.getSkuId(), item.getQuantity(), orderId);
+                lockedItems.add(item);
+            }
+        }catch (Exception e) {
+            // 锁定失败：释放已锁定的 SKU，然后抛出
+            releaseLockedStock(lockedItems, orderId, "lock failed");
+            throw e;
         }
 
-        // 5. 构建聚合根并落库（时间统一取自注入的 Clock，避免依赖 JVM 默认时区）
+        // 6. 构建聚合根并落库（时间统一取自注入的 Clock，避免依赖 JVM 默认时区）
         LocalDateTime payDeadline = LocalDateTime.now(clock)
                 .plusMinutes(payTimeoutMinutes);
         Order order = Order.create(

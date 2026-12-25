@@ -9,7 +9,7 @@ import com.juny.mall.order.provider.application.assembler.OrderAssembler;
 import com.juny.mall.order.provider.application.command.CreateOrderCommand;
 import com.juny.mall.order.provider.application.port.AddressPort;
 import com.juny.mall.order.provider.application.port.InventoryPort;
-import com.juny.mall.order.provider.application.port.OrderEventPort;
+import com.juny.mall.order.provider.application.port.OrderEventPublisher;
 import com.juny.mall.order.provider.application.port.OrderNoPort;
 import com.juny.mall.order.provider.application.port.ProductQueryPort;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
@@ -65,7 +65,7 @@ public class OrderCreateAppService {
     private final OrderNoPort orderNoGenerator;
     private final SnowflakeIdGenerator idGen;
     private final OrderFlowRecorder flowRecorder;
-    private final OrderEventPort eventPublisher;
+    private final OrderEventPublisher eventPublisher;
     private final Clock clock;
 
 

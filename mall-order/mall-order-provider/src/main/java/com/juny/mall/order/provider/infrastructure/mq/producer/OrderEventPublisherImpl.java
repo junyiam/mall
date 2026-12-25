@@ -2,7 +2,7 @@ package com.juny.mall.order.provider.infrastructure.mq.producer;
 
 
 import com.juny.mall.comm.auth.AuthConstants;
-import com.juny.mall.order.provider.application.port.OrderEventPort;
+import com.juny.mall.order.provider.application.port.OrderEventPublisher;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
 import com.juny.mall.order.provider.infrastructure.mq.message.OrderCreatedMessage;
 import com.juny.mall.order.provider.infrastructure.mq.message.OrderStatusChangedMessage;
@@ -21,7 +21,7 @@ import java.time.Duration;
 /**
  * 订单事件发布器。
  * <ul>
- *     <li>@{code order-created-topic}：订单创建事件z,通知履约/积分旁路</li>
+ *     <li>@{code order-created-topic}：订单创建事件,通知履约/积分旁路</li>
  * </ul>
  * <p>
  * Created by jun.Y on 2026/12/24
@@ -29,7 +29,7 @@ import java.time.Duration;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class OrderEventPublisher implements OrderEventPort {
+public class OrderEventPublisherImpl implements OrderEventPublisher {
 
     private static final String TOPIC_CREATED = "order-created-topic";
     private static final String TOPIC_PAID = "order-paid-topic";

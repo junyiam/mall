@@ -8,7 +8,7 @@ import com.juny.mall.order.provider.domain.model.aggregate.Order;
  * <p>
  * Created by jun.Y on 2026/12/25
  */
-public interface OrderEventPort {
+public interface OrderEventPublisher {
 
     /**
      * 订单创建：发送创建事件并投递 30 分钟超时检查延迟消息。

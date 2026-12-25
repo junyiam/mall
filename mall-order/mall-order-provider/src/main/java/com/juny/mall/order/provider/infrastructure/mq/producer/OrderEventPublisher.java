@@ -3,7 +3,9 @@ package com.juny.mall.order.provider.infrastructure.mq.producer;
 
 import com.juny.mall.comm.auth.AuthConstants;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
+import com.juny.mall.order.provider.domain.model.enums.OrderStatus;
 import com.juny.mall.order.provider.infrastructure.mq.message.OrderCreatedMessage;
+import com.juny.mall.order.provider.infrastructure.mq.message.OrderStatusChangedMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -29,6 +31,7 @@ import java.time.Duration;
 public class OrderEventPublisher {
 
     private static final String TOPIC_CREATED = "order-created-topic";
+    private static final String TOPIC_CANCELLED = "order-cancelled-topic";
     private static final String TOPIC_TIMEOUT = "order-timeout-topic";
 
     private final RocketMQTemplate rocketMQTemplate;
@@ -46,6 +49,17 @@ public class OrderEventPublisher {
                     (int) Duration.ofMinutes(30).toMillis());
             log.info("order created event sent, orderId={}", order.getId());
         });
+    }
+
+    public void publishOrderCancelled(Order order) {
+        runAfterCommit(() -> {
+            OrderStatusChangedMessage msg = new OrderStatusChangedMessage(
+                    order.getId(), order.getOrderNo().value(), order.getUserId(),
+                    "PENDING_PAYMENT", "CANCELLED", null,
+                    order.getCancelledAt(), MDC.get(AuthConstants.MDC_TRACE_ID));
+            rocketMQTemplate.syncSend(TOPIC_CANCELLED, msg);
+        });
+        log.info("order cancelled event sent, orderId={}", order.getId());
     }
 
     private void runAfterCommit(Runnable action) {

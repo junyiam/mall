@@ -1,6 +1,8 @@
 # mall
 
-电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）、用户域与库存域，以及后台管理员认证服务，包含公共基础库、用户服务、商品服务、库存服务、管理端 BFF 与认证服务。
+电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）、用户域、库存域、订单域（下单、取消、支付确认、查询与超时自动取消），以及后台管理员认证服务；包含公共基础库、用户服务、商品服务、库存服务、订单服务、管理端 BFF 与认证服务。
+
+> **订单中心当前进度**：`mall-order-api` 契约（`OrderAPi` 与 DTO）和 `mall-order-provider` 的 DDD 分层实现（领域状态机、创建/取消/支付确认/查询用例、库存与地址/商品 Dubbo 防腐客户端、RocketMQ 超时取消消费者）已就绪并通过编译与单元测试；Dubbo 服务门面（`OrderAPi` 实现）、管理端/用户端 BFF 编排与容器化编排尚在接入中，因此订单服务暂未列入 `docker-compose.app.yml` 的五个应用，也暂无 HTTP 入口。
 
 ---
 
@@ -64,6 +66,10 @@ mall/                          聚合根 pom，统一依赖版本管理
 ├── mall-inventory/            库存域父工程
 │   ├── mall-inventory-api/    InventoryApi 契约：初始化、锁定、释放、确认、快照与流水查询
 │   └── mall-inventory-provider/ 库存服务实现（8086 / Dubbo 50054），库存与流水持久化
+├── mall-order/                订单域父工程
+│   ├── mall-order-api/        OrderAPi 契约、请求/响应 record DTO、OrderStatusEnum
+│   └── mall-order-provider/   订单服务实现（8087 / Dubbo 50055，dev 50052）：
+│                              创建/取消/支付确认/查询用例、超时取消消费者、库存/商品/地址客户端
 ├── mall-bff/
 │   └── mall-bff-admin/        管理端 BFF（端口 9801）：JWT/RBAC 鉴权、审计切面、
 │                                  通过 Dubbo 调用商品、库存服务的 HTTP 聚合层
@@ -77,7 +83,7 @@ mall/                          聚合根 pom，统一依赖版本管理
                                    管理员登录、BCrypt 凭据校验、JWT 签发、登录失败锁定与登录审计
 ```
 
-依赖方向单向收敛：`bff-admin → product-api/inventory-api`，`product-provider → inventory-api`，`comm` 被各模块共同依赖（`mall-auth` 同样只依赖 `comm`）；provider 不允许反向依赖 bff。商品服务通过 Dubbo 调用库存服务，不直接访问 `mall_inventory`。
+依赖方向单向收敛：`bff-admin → product-api/inventory-api`，`product-provider → inventory-api`，`order-provider → inventory-api/product-api/user-api`，`comm` 被各模块共同依赖（`mall-auth` 同样只依赖 `comm`）；provider 不允许反向依赖 bff。商品服务通过 Dubbo 调用库存服务，订单服务通过 Dubbo 调用库存、商品与用户（地址）服务，均不直接访问对方数据库。
 
 ### 2.2 Provider 的 DDD 分层
 
@@ -140,7 +146,7 @@ ProductApiFacade ──► AppService（用例编排）
 
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
 - **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`InventoryExceptionHandler`（库存服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
-- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库业务表以 `deploy/docker-compose/init-sql/05-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。用户库以 `01-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`02-user-data.sql` 提供超管与权限点种子数据。库存库使用 `07-inventory-schema.sql`，包含库存表 `t_inventory` 与流水表 `t_inventory_flow`；`available_stock`、`locked_stock`、`sold_stock` 分别记录可售、锁定和已售数量，`(sku_id, warehouse_id)` 唯一，`(order_id, inventory_id, operation_type)` 唯一约束保证同一订单库存操作不会重复落流水。
+- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库业务表以 `deploy/docker-compose/init-sql/05-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。用户库以 `01-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`02-user-data.sql` 提供超管与权限点种子数据。库存库使用 `07-inventory-schema.sql`，包含库存表 `t_inventory` 与流水表 `t_inventory_flow`；`available_stock`、`locked_stock`、`sold_stock` 分别记录可售、锁定和已售数量，`(sku_id, warehouse_id)` 唯一，`(order_id, inventory_id, operation_type)` 唯一约束保证同一订单库存操作不会重复落流水（早期 `09/10/11-inventory-*.sql` 增量脚本已合并进 `07`，不再单独执行）。订单库使用 `09-order-schema.sql`，包含 `t_order`、`t_order_item`、`t_order_flow` 三张表：`uk_user_idem(user_id,idempotency_key)` 保证下单幂等，`uk_user_order_no(user_id,order_no)` 保证订单号在用户维度唯一，`version` 为乐观锁版本，`pay_deadline` 与 `idx_pay_deadline(pay_deadline,status)` 支撑超时取消。
 - **SKU 与初始库存**：创建商品时，请求中的 `stock` 作为默认仓（`warehouseId=0`）的初始可售库存，商品事务提交后由商品服务同步逐 SKU 调用库存服务初始化。商品编辑的 SKU 全量替换必须为已有 SKU 回传 `skuId`，服务保留其 ID、编码与库存关联；未传 `skuId` 的条目视为新增 SKU，使用请求中的 `stock` 初始化库存，已有商品的全量请求若未携带任何 `skuId` 会被拒绝，避免静默切断库存关联。单个初始化失败只记录错误日志，不回滚已提交的商品，当前也没有自动补偿任务，需人工对账处理。同一 SKU 和仓库重复初始化幂等返回，不覆盖已有库存。
 
 ### 2.5 认证与鉴权（JWT + RBAC）
@@ -164,6 +170,28 @@ ProductApiFacade ──► AppService（用例编排）
 - `@AuditLog` + `AuditLogAspect`：环绕切面记录模块、动作、操作人、成败、耗时与 traceId，当前落日志供采集，后续可替换为审计表/审计服务；
 - `ProductApiClient` 发起 Dubbo 调用时经 attachment 透传 `operator.id`/`operator.name`，并读取 Provider 回传的 `error.code` 透传下游业务错误码。
 
+### 2.6 订单中心（mall-order）
+
+订单中心按 DDD 分层，包根 `com.juny.mall.order.provider`：`domain`（`Order` 聚合根、`OrderItem` 实体、`Money`/`OrderNo`/`ReceiverInfo` 值对象、状态机与领域异常，零框架依赖）、`application`（创建/取消/支付确认/查询用例、`OrderRepository` 与 `InventoryPort`/`ProductQueryPort`/`AddressPort`/`OrderEventPort`/`OrderNoPort` 端口、MapStruct 装配器）、`infrastructure`（MyBatis-Plus 仓储、Dubbo 客户端、RocketMQ 生产者与超时消费者、雪花/订单号/时钟/乐观锁配置）。
+
+**订单状态机**：`PENDING_PAYMENT → PAID → FULFILLING → COMPLETED`，`PENDING_PAYMENT → CANCELLED`；支付后不可取消（走退款），已完成不可再支付，已取消重复取消幂等返回。
+
+**创建链路（`OrderCreateAppService`）**：
+
+1. 按 `userId + idempotencyKey` 做幂等检查，命中直接返回原订单（库上还有 `uk_user_idem` 唯一索引兜底并发）；
+2. 经 `AddressPort`（`UserApi.listAddresses` 过滤）校验收货地址，经 `ProductQueryPort` 逐 SKU 拉取价格/名称/图片/规格形成订单快照；
+3. 预生成雪花 `orderId` 作为库存操作幂等键，**先同步锁定库存**（`InventoryPort.lockStock`，失败抛 `403001`，不产生脏订单）；
+4. 本地 `@Transactional` 事务写入 `t_order` + `t_order_item`，订单号由 `OrderNoGenerator` 生成（14 位时间 + 2 位节点 + 6 位序列，共 22 位）；插入失败在 catch 中按同一 `orderId` 补偿释放已锁库存；
+5. 事务提交后（`afterCommit`）发送 `order-created-topic` 事件，并向 `order-timeout-topic` 投递 **RocketMQ 定时消息**（默认 30 分钟，`mall.order.pay-timeout-minutes` 可调，使用 `syncSendDelayTimeMills`，而非把超时毫秒误传给 `syncSend` 的发送超时参数）。
+
+**取消 / 支付确认**：取消（用户或超时）在状态机校验后更新订单并释放锁定库存（locked→available），支付确认做幂等判断后 `markPaid` 并确认库存（locked→sold）；库存三类操作均以 `orderId + skuId + operationType` 幂等。`Order` 持久化带 `@Version` 乐观锁，仓储 update 注入聚合携带的 version 并在影响行数为 0 时抛 `303001`，`OptimisticLockerInnerInterceptor` 由订单服务自己的 `MybatisPlusConfig` 注册。时间统一使用 `TimeConfig` 提供的 `Clock`（`Asia/Shanghai`）。
+
+**超时消费者（`OrderTimeoutConsumer`）**：定时消息到期后复查订单，仍为 `PENDING_PAYMENT` 才调用取消用例（原因 `TIMEOUT`）；订单不存在、已支付/已取消等 `BizException` 业务冲突记录 WARN 后确认消息，避免无限重试进死信；库存服务不可用等系统异常则抛出交由 MQ 重试，由库存幂等键保证安全。
+
+**错误码**：订单域 BB=03，定义在 `OrderErrorCode`（`103xxx` 参数、`203xxx` 业务状态、`303xxx` 系统/DB、`4030xx` 库存、`4031xx` 商品、`4032xx` 用户地址）。
+
+> 当前订单服务**尚未提供 `OrderAPi` 的 Dubbo 门面实现，也未接入 BFF 与 `docker-compose.app.yml`**；`mall-order-api` 契约与服务内用例、仓储、MQ 消费者可独立编译与单测，端到端 HTTP/Dubbo 链路待后续提交打通。
+
 ---
 
 ## 三、本地构建与运行
@@ -177,7 +205,7 @@ ProductApiFacade ──► AppService（用例编排）
 ### 3.2 编译与测试
 
 ```bash
-# 全量编译 + 测试（14 个 reactor 模块）
+# 全量编译 + 测试（16 个 reactor 模块）
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw verify
 
 # 只构建商品服务及其上游依赖
@@ -185,6 +213,9 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw verify
 
 # 只构建库存服务及其上游依赖
 ./mvnw -pl mall-inventory/mall-inventory-provider -am clean package
+
+# 只构建订单服务及其上游依赖
+./mvnw -pl mall-order/mall-order-provider -am clean package
 
 # 只构建认证服务及其上游依赖
 ./mvnw -pl mall-auth -am clean package
@@ -226,9 +257,9 @@ cd deploy/docker-compose
 
 `deploy.sh` 已吸收原 `init.sh` 的职责：首次运行自动生成 `.env.<ENV>`、secrets、Nacos 建表脚本、RocketMQ broker 配置与 Docker 网络；已存在的 env 文件只补齐新增必填项，不覆盖原密码。中间件通过 Compose 收敛更新，应用按「模块源码 + 全部 POM + Dockerfile + 编排/env」的 SHA-256 增量部署：哈希未变化、镜像存在且容器运行中时跳过，否则重新构建并重建容器。部署状态保存在 `.deploy-state/`（已 gitignore）。
 
-中间件清单：MySQL（同实例承载 `mall_product`、`mall_user`、`mall_auth`、`mall_inventory`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `mall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器标准输出写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
+中间件清单：MySQL（同实例承载 `mall_product`、`mall_user`、`mall_auth`、`mall_inventory`、`mall_order` 五个业务库）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `mall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器标准输出写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
 
-> MySQL 数据卷初始化后，`init-sql/` 不会自动重跑。新增库表或字段需手动导入对应 SQL，不能依赖重新执行 `deploy.sh`：库存库需执行 `07-inventory-schema.sql`，已导入旧版 07 的环境再执行 `09-inventory-flow-idempotency.sql` 补唯一索引。手动导入后如遇 `mall_rw` 权限不足，还需执行脚本中的 `GRANT` 语句。若历史库存流水已存在重复订单操作，09 的唯一索引创建会失败，需先人工核对重复数据。
+> MySQL 数据卷初始化后，`init-sql/` 不会自动重跑。新增库表或字段需手动导入对应 SQL，不能依赖重新执行 `deploy.sh`：库存库执行 `07-inventory-schema.sql`（已包含 `(order_id,inventory_id,operation_type)`、`idempotency_key` 等唯一索引，早期 `09/10/11-inventory-*.sql` 增量脚本已合并进 `07` 并从目录移除）；订单库执行 `09-order-schema.sql`。手动导入后如遇 `mall_rw` 权限不足，还需执行 `00-init-databases.sql` 中对应的 `GRANT` 语句。若历史库存流水已存在重复订单操作，`uk_order_inventory_operation` 唯一索引创建会失败，需先人工核对重复数据。
 
 ### 3.4 本地 IDE / Maven 启动应用
 
@@ -267,7 +298,19 @@ NACOS_PASSWORD=<.env.dev 中的 NACOS_PASSWORD> \
 ../../mvnw spring-boot:run
 ```
 
-启动成功标志：日志出现 `Started InventoryProviderApplication`，`curl http://localhost:8086/actuator/health` 返回 `{"status":"UP"}`。库存服务的 Redis 地址和密码分别通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 注入，健康检查包含 Redis 连通性，连接失败时健康接口返回 503。库存库需先导入 `deploy/docker-compose/init-sql/07-inventory-schema.sql`；已导入旧版 07 的环境还需执行 `09-inventory-flow-idempotency.sql`。已有 MySQL 数据卷不会自动重跑初始化脚本。
+启动成功标志：日志出现 `Started InventoryProviderApplication`，`curl http://localhost:8086/actuator/health` 返回 `{"status":"UP"}`。库存服务的 Redis 地址和密码分别通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 注入，健康检查包含 Redis 连通性，连接失败时健康接口返回 503。库存库需先导入 `deploy/docker-compose/init-sql/07-inventory-schema.sql`（流水唯一索引已内含）。已有 MySQL 数据卷不会自动重跑初始化脚本。
+
+订单服务（端口 8087，Dubbo Triple 50055，dev 下 Dubbo 端口 50052）：
+
+```bash
+cd mall-order/mall-order-provider
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
+NACOS_PASSWORD=<.env.dev 中的 NACOS_PASSWORD> \
+../../mvnw spring-boot:run
+```
+
+启动前需确保 `mall_order` 库已导入 `deploy/docker-compose/init-sql/09-order-schema.sql`，且库存、商品、用户服务（或其 Dubbo 注册）与 RocketMQ NameServer/Broker 在线；消费端 `check=false`，下游暂时离线不阻断启动，但下单/取消调用库存、商品、地址端口时会返回 `403xxx`/`4031xx`/`4032xx` 错误。当前版本暂无 Dubbo 门面与 HTTP 入口，启动主要用于联调 MQ 消费者与基础设施装配。
 
 认证服务：
 
@@ -371,6 +414,10 @@ docker build --build-arg MODULE_PATH=mall-user/mall-user-provider \
 docker build --build-arg MODULE_PATH=mall-inventory/mall-inventory-provider \
   -t mall/mall-inventory-provider:1.0.0 .
 
+# 订单服务
+docker build --build-arg MODULE_PATH=mall-order/mall-order-provider \
+  -t mall/mall-order-provider:1.0.0 .
+
 # 认证服务
 docker build --build-arg MODULE_PATH=mall-auth \
   -t mall/mall-auth:1.0.0 .
@@ -385,7 +432,7 @@ docker build --build-arg MODULE_PATH=mall-bff/mall-bff-admin \
 - 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar；Maven 仓库使用 BuildKit cache mount 复用依赖
 - 构建层通过 `docker/maven-settings.xml` 配置阿里云 Maven 公共代理，避免容器内直连 Maven Central 过慢；该文件只含镜像地址、无凭据
 - 非 root 用户运行并创建可写家目录，内置 `HEALTHCHECK` 探测 `/actuator/health`
-- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，inventory-provider 8086/50054/22227，auth 8084，bff-admin 9801/22224
+- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，inventory-provider 8086/50054/22227，order-provider 8087/50055/22228（dev Dubbo 端口 50052 且关闭 QoS），auth 8084，bff-admin 9801/22224
 
 ### 4.2 Docker Compose 部署应用
 
@@ -449,10 +496,11 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 | 8082 | mall-product-provider HTTP / actuator | Dubbo 服务提供方 |
 | 8085 | mall-user-provider HTTP / actuator | 用户、权限、地址等 Dubbo 服务 |
 | 8086 | mall-inventory-provider HTTP / actuator | 库存初始化、锁定、释放、确认与查询 |
+| 8087 | mall-order-provider HTTP / actuator | 订单服务（当前无业务 HTTP 入口，仅 actuator） |
 | 8084 | mall-auth HTTP / actuator | 认证服务，管理员登录入口 `/api/auth/admin/login` |
 | 9801 | mall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
-| 50052 / 50053 / 50054 | Dubbo Triple | 分别对应 product-provider / user-provider / inventory-provider |
-| 22224 / 22225 / 22227 | Dubbo QoS | 分别对应 bff-admin / user-provider / inventory-provider；inventory dev 关闭 QoS |
+| 50052 / 50053 / 50054 / 50055 | Dubbo Triple | 分别对应 product / user / inventory / order-provider；order 的 dev profile 改用 50052 |
+| 22224 / 22225 / 22227 / 22228 | Dubbo QoS | 分别对应 bff-admin / user / inventory / order-provider；inventory、order 的 dev profile 关闭 QoS |
 | 3306 | MySQL `mall-mysql-db`（`mall_user` / `mall_auth` / `mall_product` / `mall_inventory` / `mall_order`） | 五库共用同一实例，应用账号 `mall_rw` |
 | 6379 | Redis | |
 | 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |

@@ -2,7 +2,7 @@
 
 电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）、用户域、库存域、订单域（下单、取消、支付确认、查询与超时自动取消），以及后台管理员认证服务；包含公共基础库、用户服务、商品服务、库存服务、订单服务、管理端 BFF 与认证服务。
 
-> **订单中心当前进度**：`mall-order-api` 契约（`OrderAPi` 与 DTO）和 `mall-order-provider` 的 DDD 分层实现（领域状态机、创建/取消/支付确认/查询用例、库存与地址/商品 Dubbo 防腐客户端、RocketMQ 超时取消消费者）已就绪并通过编译与单元测试；Dubbo 服务门面（`OrderAPi` 实现）、管理端/用户端 BFF 编排与容器化编排尚在接入中，因此订单服务暂未列入 `docker-compose.app.yml` 的五个应用，也暂无 HTTP 入口。
+> **订单中心当前进度**：`mall-order-api` 契约（`OrderAPi` 与 DTO）和 `mall-order-provider` 的 DDD 分层实现（领域状态机、创建/取消/支付确认/查询用例、库存/地址/商品 Dubbo 防腐客户端、RocketMQ 超时取消消费者）已就绪，通过编译与单元测试，并已纳入 `docker-compose.app.yml`、`deploy.sh`、`healthcheck.sh` 与 Kubernetes 清单（端口 8087 / Dubbo 50055）。当前**尚缺 `OrderAPi` 的 Dubbo 门面实现与 BFF 编排**，因此订单容器只暴露 actuator 健康端点，业务 HTTP/Dubbo 入口待后续提交打通。
 
 ---
 
@@ -190,7 +190,7 @@ ProductApiFacade ──► AppService（用例编排）
 
 **错误码**：订单域 BB=03，定义在 `OrderErrorCode`（`103xxx` 参数、`203xxx` 业务状态、`303xxx` 系统/DB、`4030xx` 库存、`4031xx` 商品、`4032xx` 用户地址）。
 
-> 当前订单服务**尚未提供 `OrderAPi` 的 Dubbo 门面实现，也未接入 BFF 与 `docker-compose.app.yml`**；`mall-order-api` 契约与服务内用例、仓储、MQ 消费者可独立编译与单测，端到端 HTTP/Dubbo 链路待后续提交打通。
+> 订单服务已接入 Docker Compose / `deploy.sh` / `healthcheck.sh` 与 Kubernetes（`mall-order-provider`，8087/50055），但**尚未提供 `OrderAPi` 的 Dubbo 门面实现与 BFF 编排**；`mall-order-api` 契约与服务内用例、仓储、MQ 消费者可独立编译与单测，面向前端的端到端 HTTP/Dubbo 链路待后续提交打通。
 
 ---
 
@@ -251,7 +251,7 @@ cd deploy/docker-compose
 # 同时启动可选的 Dubbo Admin
 ./deploy.sh --with-admin
 
-# 全量健康检查：中间件 + product/user/inventory/auth/bff 五个应用
+# 全量健康检查：中间件 + product/user/inventory/order/auth/bff 六个应用
 ./healthcheck.sh -e dev
 ```
 
@@ -439,21 +439,21 @@ docker build --build-arg MODULE_PATH=mall-bff/mall-bff-admin \
 ```bash
 cd deploy/docker-compose
 
-# 中间件 + 五个应用一起部署（推荐）
+# 中间件 + 六个应用（含 mall-order-provider）一起部署（推荐）
 ./deploy.sh -e dev
 ./healthcheck.sh -e dev
 ```
 
 `docker-compose.app.yml` 复用外部网络 `mall-net`，通过容器名访问中间件（如 `mall-mysql-db`、`mall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
 
-宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`INVENTORY_HTTP_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。库存服务的 `WORKER_ID` 默认使用 `605`，可通过 `INVENTORY_WORKER_ID` 单独覆盖，避免与商品等服务的发号器配置混用。
+宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`INVENTORY_HTTP_PORT`、`ORDER_HTTP_PORT`/`ORDER_DUBBO_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。库存服务的 `WORKER_ID` 默认使用 `605`（`INVENTORY_WORKER_ID` 可覆盖），订单服务默认 `205`（`ORDER_WORKER_ID` 可覆盖，落在订单域 200~299 段），避免与商品等服务的发号器配置混用。
 
 两套编排职责分离：
 
 | 文件 | 内容 | 生命周期 |
 |---|---|---|
 | `docker-compose.middleware.yml` | 中间件、Filebeat、2 个一次性初始化任务；Dubbo Admin 位于 `admin` profile | 长期运行 |
-| `docker-compose.app.yml` | product-provider、user-provider、inventory-provider、auth、bff-admin 五个应用 | 由 `deploy.sh` 按增量哈希重建 |
+| `docker-compose.app.yml` | product-provider、user-provider、inventory-provider、order-provider、auth、bff-admin 六个应用 | 由 `deploy.sh` 按增量哈希重建 |
 
 ### 4.3 初始化机制（首次启动自动完成）
 
@@ -466,16 +466,21 @@ cd deploy/docker-compose
 清单位于 `deploy/kubernetes/`，采用 Kustomize 管理环境差异：
 
 ```
-base/                  无环境倾向的公共清单
-├── deployment.yaml    2 副本滚动更新（maxSurge=1/maxUnavailable=0），
-│                      liveness/readiness 探针，preStop 优雅停机
-├── service.yaml       ClusterIP 暴露 8082/50052
-├── configmap.yaml     非敏感配置
+base/                       无环境倾向的公共清单
+├── deployment.yaml         商品服务：2 副本滚动更新（maxSurge=1/maxUnavailable=0），
+│                           liveness/readiness 探针，preStop 优雅停机
+├── service.yaml            商品 Service，ClusterIP 暴露 8082/50052
+├── configmap.yaml          商品非敏感配置（mall-product-config）
+├── order-deployment.yaml   订单服务：2 副本，8087/50055，探针与优雅停机同商品
+├── order-service.yaml      订单 Service（mall-order-provider）
+├── order-configmap.yaml    订单非敏感配置（mall-order-config）
 └── kustomization.yaml
 overlays/
-├── dev/               开发环境补丁
-└── prod/              生产环境补丁（patch-env.yaml 覆盖变量）
+├── dev/                    开发环境补丁
+└── prod/                   生产环境补丁（patch-env.yaml 覆盖商品变量、副本数）
 ```
+
+> 基础清单目前覆盖商品与订单两个工作负载（其余服务可按相同结构补齐）；`kustomization.yaml` 不再使用全局 `commonLabels`，避免同名 `app.kubernetes.io/name` 标签把订单选择器覆盖成商品服务。
 
 ```bash
 # 渲染清单检查
@@ -485,7 +490,7 @@ kubectl kustomize deploy/kubernetes/overlays/prod
 kubectl apply -k deploy/kubernetes/overlays/prod
 ```
 
-敏感信息通过 `Secret` 注入（模板见 `secrets.example.yaml`，占位值 `changeme`，正式值禁止入库）；`WORKER_ID` 由 Pod 注解 `mall.io/worker-id` 下发，保证多副本雪花 ID 不冲突。
+敏感信息通过 `Secret` 注入（模板见 `secrets.example.yaml`，含 `mall-product-secret` 与 `mall-order-secret`，占位值 `changeme`，正式值禁止入库）；`WORKER_ID` 由 Pod 注解 `mall.io/worker-id` 下发（订单域使用 200~299 段），保证多副本雪花 ID 不冲突。
 
 ---
 

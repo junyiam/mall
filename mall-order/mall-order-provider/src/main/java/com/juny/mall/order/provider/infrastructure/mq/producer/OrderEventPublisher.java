@@ -31,6 +31,7 @@ import java.time.Duration;
 public class OrderEventPublisher {
 
     private static final String TOPIC_CREATED = "order-created-topic";
+    private static final String TOPIC_PAID = "order-paid-topic";
     private static final String TOPIC_CANCELLED = "order-cancelled-topic";
     private static final String TOPIC_TIMEOUT = "order-timeout-topic";
 
@@ -48,6 +49,17 @@ public class OrderEventPublisher {
                     MessageBuilder.withPayload(order.getId()).build(),
                     (int) Duration.ofMinutes(30).toMillis());
             log.info("order created event sent, orderId={}", order.getId());
+        });
+    }
+
+    public void publishOrderPaid(Order order) {
+        runAfterCommit(() -> {
+            OrderStatusChangedMessage msg = new OrderStatusChangedMessage(
+                    order.getId(), order.getOrderNo().value(), order.getUserId(),
+                    "PENDING_PAYMENT", "PAID", null,
+                    order.getPaidAt(), MDC.get(AuthConstants.MDC_TRACE_ID));
+            rocketMQTemplate.syncSend(TOPIC_PAID, msg);
+            log.info("order paid event sent, orderId={}", order.getId());
         });
     }
 

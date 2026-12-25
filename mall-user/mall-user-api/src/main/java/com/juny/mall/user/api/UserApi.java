@@ -152,4 +152,6 @@ public interface UserApi {
      * （幂等删除）。
      */
     void deleteAddress(DeleteAddressRequest request);
+
+    UserAddressResponse getUserAddress(GetUserAddressRequest request);
 }

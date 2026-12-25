@@ -10,6 +10,7 @@ import com.juny.mall.user.api.dto.response.*;
 import com.juny.mall.user.application.service.UserProfileAppService;
 import com.juny.mall.user.exception.UserErrorCode;
 import com.juny.mall.user.infrastructure.persistence.po.AdminUserPO;
+import com.juny.mall.user.infrastructure.persistence.po.CustomerAddressPO;
 import com.juny.mall.user.infrastructure.persistence.po.CustomerPO;
 import com.juny.mall.user.repository.UserRepository;
 import com.juny.mall.user.service.AddressAppService;
@@ -161,8 +162,7 @@ public class UserApiFacade implements UserApi {
     public AddressPageResponse listAddresses(ListAddressRequest request) {
         requireRequest(request, "listAddresses");
         return execute("listAddresses", request.customerId(),
-                () -> new AddressPageResponse(
-                        addressAppService.listAddress(request.customerId())));
+                () -> addressAppService.listAddresses(request));
     }
 
     @Override
@@ -176,9 +176,29 @@ public class UserApiFacade implements UserApi {
     public void deleteAddress(DeleteAddressRequest request) {
         requireRequest(request, "deleteAddress");
         execute("deleteAddress", request.customerId(), () -> {
-            addressAppService.deleteAddress(
-                    request.customerId(), request.addressId());
+            addressAppService.deleteAddress(request);
             return null;
+        });
+    }
+
+    /**
+     * 查询单个收货地址（订单服务下单时读取地址快照）。
+     * 地址不存在或不属于该消费者时返回 null，不抛异常——
+     * 由订单服务抛自己的 ADDRESS_INVALID（203004）。
+     */
+    @Override
+    public UserAddressResponse getUserAddress(GetUserAddressRequest request) {
+        requireRequest(request, "getUserAddress");
+        return execute("getUserAddress", request.customerId(), () -> {
+            AddressResponse address = addressAppService.getAddress(
+                    request.customerId(), request.addressId());
+            if (address == null) {
+                return null;
+            }
+            return new UserAddressResponse(
+                    address.addressId(), address.receiverName(),
+                    address.receiverPhone(), address.province(),
+                    address.city(), address.district(), address.detail());
         });
     }
 

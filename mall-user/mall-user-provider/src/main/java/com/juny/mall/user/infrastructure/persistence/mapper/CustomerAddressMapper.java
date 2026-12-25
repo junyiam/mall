@@ -27,4 +27,15 @@ public interface CustomerAddressMapper extends BaseMapper<CustomerAddressPO> {
             ORDER BY is_default DESC, created_at DESC
             """)
     List<CustomerAddressPO> selectByCustomerId(@Param("customerId") Long customerId);
+
+    @Select("""
+        SELECT id, customer_id, receiver_name, receiver_phone,
+               province, city, district, detail, postal_code, tag,
+               is_default, created_at
+        FROM t_customer_address
+        WHERE id = #{addressId} AND customer_id = #{customerId} AND deleted = 0
+        LIMIT 1
+        """)
+    CustomerAddressPO selectByIdAndCustomerId(@Param("customerId") Long customerId,
+                                              @Param("addressId") Long addressId);
 }

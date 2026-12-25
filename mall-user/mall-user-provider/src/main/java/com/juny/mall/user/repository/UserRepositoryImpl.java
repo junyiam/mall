@@ -119,6 +119,16 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public CustomerAddressPO findAddressById(Long customerId, Long addressId) {
+        return addressMapper.selectByIdAndCustomerId(customerId, addressId);
+    }
+
+    @Override
+    public void updateAddress(CustomerAddressPO address) {
+        addressMapper.updateById(address);
+    }
+
+    @Override
     public Optional<CustomerSocialPO> findSocial(Long customerId, String provider) {
         return Optional.ofNullable(
                 socialMapper.selectByCustomerAndProvider(customerId, provider));

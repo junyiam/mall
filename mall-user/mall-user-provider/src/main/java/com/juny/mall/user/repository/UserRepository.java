@@ -47,6 +47,12 @@ public interface UserRepository {
 
     void clearDefaultAddress(Long customerId);
 
+    /** 按地址ID查询音箱地址， 校验归属*/
+    CustomerAddressPO findAddressById(Long customerId, Long addressId);
+
+    /** 更新地址信息 */
+    void updateAddress(CustomerAddressPO address);
+
     // ===== 社交绑定 =====
     Optional<CustomerSocialPO> findSocial(Long customerId, String provider);
 

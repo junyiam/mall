@@ -25,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -75,7 +76,12 @@ public class OrderCreateAppService {
     @Value("${mall.order.pay-timeout-minutes:30}")
     private long payTimeoutMinutes;
 
-    @Transactional(rollbackFor = Exception.class)
+    /**
+     * 显式使用 READ_COMMITTED：并发创建命中唯一键后，catch 中要在同一事务内重读
+     * 获胜事务已提交的订单。MySQL 默认 REPEATABLE-READ 的读视图在方法内首次 SELECT
+     * （开头的幂等检查）时建立，会读不到并发事务刚提交的行，使并发幂等兜底失效。
+     */
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public OrderDetailResponse createOrder(CreateOrderCommand cmd) {
         // 1. 幂等检查
         Optional<Order> existing = orderRepository.findByUserIdAndIdempotencyKey(
@@ -144,16 +150,26 @@ public class OrderCreateAppService {
             throw new SystemException(OrderErrorCode.ORDER_DB_ERROR, e);
         }
 
-        // 7. 写操作流水：CREATE，fromStatus=null，toStatus=PENDING_PAYMENT
-        flowRecorder.record(
-                order.getId(),
-                order.getOrderNo().value(),
-                "CREATE",
-                null,
-                "PENDING_PAYMENT",
-                cmd.idempotencyKey(),
-                cmd.userId(),
-                null);
+        // 7. 写操作流水：CREATE，fromStatus=null，toStatus=PENDING_PAYMENT。
+        // 流水与订单在同一事务；若流水写入失败，异常会回滚订单插入，
+        // 这里必须同步补偿释放已锁定库存——否则订单不存在、延迟消息也未发送，
+        // 锁定的库存没有任何超时取消路径兜底。
+        try {
+            flowRecorder.record(
+                    order.getId(),
+                    order.getOrderNo().value(),
+                    "CREATE",
+                    null,
+                    "PENDING_PAYMENT",
+                    cmd.idempotencyKey(),
+                    cmd.userId(),
+                    null);
+        } catch (Exception e) {
+            log.error("order flow record failed, orderId={}, orderNo={}",
+                    orderId, orderNo, e);
+            releaseLockedStock(items, orderId, "flow record failed");
+            throw new SystemException(OrderErrorCode.ORDER_DB_ERROR, e);
+        }
 
         // 8. 发事件： afterCommit 发送OrderCreatedEvent + 30 分钟 延迟取消消息
         eventPublisher.publishOrderCreated(order);

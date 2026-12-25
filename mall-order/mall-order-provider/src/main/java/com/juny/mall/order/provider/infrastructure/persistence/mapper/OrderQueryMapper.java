@@ -28,8 +28,8 @@ public interface OrderQueryMapper extends BaseMapper<OrderPO> {
     @Select("""
             <script>
             SELECT id, order_no, user_id, status,
-                   total_amount, pay_amount, pay_deadline, paid_at,
-                   cancelled_at, created_at
+                   total_amount, discount_amount, freight_amount, pay_amount,
+                   pay_deadline, paid_at, cancelled_at, created_at
             FROM t_order
             WHERE user_id = #{userId} AND deleted = 0
             <if test="status != null and status != ''">

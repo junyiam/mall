@@ -66,7 +66,7 @@ public class AddressApiClient implements AddressPort {
             if (e.isTimeout()) {
                 throw new SystemException(OrderErrorCode.USER_SERVICE_TIMEOUT, e);
             }
-            throw new SystemException(OrderErrorCode.USER_SERVICE_UNAVAILABLE);
+            throw new SystemException(OrderErrorCode.USER_SERVICE_UNAVAILABLE, e);
         } catch (BizException | SystemException e) {
             throw e;
         } catch (Exception e) {

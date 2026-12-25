@@ -83,8 +83,8 @@ public class OrderEventPublisherImpl implements OrderEventPublisher {
                     "PENDING_PAYMENT", "CANCELLED", null,
                     order.getCancelledAt(), MDC.get(AuthConstants.MDC_TRACE_ID));
             rocketMQTemplate.syncSend(TOPIC_CANCELLED, msg);
+            log.info("order cancelled event sent, orderId={}", order.getId());
         });
-        log.info("order cancelled event sent, orderId={}", order.getId());
     }
 
     private void runAfterCommit(Runnable action) {

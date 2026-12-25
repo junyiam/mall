@@ -241,6 +241,7 @@ APPS=(
     "mall-product-provider|mall/mall-product-provider|mall-product/mall-product-provider|8082|mall-comm mall-product"
     "mall-user-provider|mall/mall-user-provider|mall-user/mall-user-provider|8085|mall-comm mall-user"
     "mall-inventory-provider|mall/mall-inventory-provider|mall-inventory/mall-inventory-provider|8086|mall-comm mall-inventory"
+    "mall-order-provider|mall/mall-order-provider|mall-order/mall-order-provider|8087|mall-comm mall-order mall-product/mall-product-api mall-inventory/mall-inventory-api mall-user/mall-user-api"
     "mall-auth|mall/mall-auth|mall-auth|8084|mall-comm mall-auth mall-user/mall-user-api"
     "mall-bff-admin|mall/mall-bff-admin|mall-bff/mall-bff-admin|9801|mall-comm mall-product/mall-product-api mall-inventory/mall-inventory-api mall-bff"
 )
@@ -264,10 +265,11 @@ calc_hash() {
     # 但纳入同一个哈希可保证“配置变化即重新部署”的判断简单一致。
     {
         sha256sum "${files[@]}"
-        printf 'PORT_OVERRIDES product=%s user=%s inventory=%s auth=%s bff=%s\n' \
+        printf 'PORT_OVERRIDES product=%s user=%s inventory=%s order=%s auth=%s bff=%s\n' \
             "${PRODUCT_HTTP_PORT:-}:${PRODUCT_DUBBO_PORT:-}" \
             "${USER_HTTP_PORT:-}:${USER_DUBBO_PORT:-}" \
             "${INVENTORY_HTTP_PORT:-}:${INVENTORY_DUBBO_PORT:-}:${INVENTORY_QOS_PORT:-}" \
+            "${ORDER_HTTP_PORT:-}:${ORDER_DUBBO_PORT:-}" \
             "${AUTH_HTTP_PORT:-}" \
             "${BFF_HTTP_PORT:-}"
     } | sha256sum | awk '{print $1}'

@@ -4,7 +4,7 @@ server:
 
 spring:
   application:
-    name: coermall-order-provider
+    name: mall-order-provider
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   main:
@@ -25,6 +25,18 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
       pool-name: OrderHikariPool
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+      timeout: 3s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
 
 # ==================== Dubbo Provider ====================
 dubbo:

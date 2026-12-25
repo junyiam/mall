@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mall-order-provider
+  labels:
+    app.kubernetes.io/name: mall-order-provider
+    app.kubernetes.io/part-of: mall
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mall-order-provider
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mall-order-provider
+        app.kubernetes.io/part-of: mall
+      annotations:
+        # 多副本雪花 workerId 由运维按 Pod/节点下发，订单域使用 200~299 段
+        mall.io/worker-id: "205"
+    spec:
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: app
+          image: mall/mall-order-provider:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8087
+            - name: dubbo
+              containerPort: 50055
+          envFrom:
+            - configMapRef:
+                name: mall-order-config
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            - name: WORKER_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.annotations['mall.io/worker-id']
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mall-order-secret
+                  key: mysql-password
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mall-order-secret
+                  key: redis-password
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 10"]

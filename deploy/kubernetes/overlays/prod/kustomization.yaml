@@ -12,3 +12,5 @@ patchesStrategicMerge:
 replicas:
   - name: mall-product-provider
     count: 3
+  - name: mall-order-provider
+    count: 2

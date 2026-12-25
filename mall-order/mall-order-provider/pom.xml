@@ -173,6 +173,7 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- mall-user-api 统一在上方“内部契约”区声明 -->
     </dependencies>
 
     <build>

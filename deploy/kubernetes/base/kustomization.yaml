@@ -1,11 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# 各工作负载在自身清单中显式声明 app.kubernetes.io/name 标签与选择器，
+# 不再使用全局 commonLabels——否则同名标签键会把 mall-order-provider 的
+# selector 覆盖成 mall-product-provider，导致订单 Deployment 选错 Pod。
 resources:
   - deployment.yaml
   - service.yaml
   - configmap.yaml
-
-commonLabels:
-  app.kubernetes.io/name: mall-product-provider
-  app.kubernetes.io/part-of: mall
+  - order-deployment.yaml
+  - order-service.yaml
+  - order-configmap.yaml

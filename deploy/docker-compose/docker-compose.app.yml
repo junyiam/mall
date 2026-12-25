@@ -106,6 +106,32 @@ services:
       retries: 5
       start_period: 60s
 
+  mall-order-provider:
+    <<: *app-restart
+    image: mall/mall-order-provider:${APP_VERSION:-latest}
+    container_name: mall-order-provider
+    environment:
+      <<: *app-env
+      WORKER_ID: ${ORDER_WORKER_ID:-205}
+      MYSQL_HOST: mall-mysql-db
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_order
+      MYSQL_USER: mall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ROCKETMQ_NAMESRV: mall-rocketmq-namesrv:9876
+      DB_POOL_MAX: ${DB_POOL_MAX:-30}
+      DB_POOL_MIN: ${DB_POOL_MIN:-10}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${ORDER_HTTP_PORT:-8087}:8087"
+      - "${ORDER_DUBBO_PORT:-50055}:50055"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8087/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
   mall-auth:
     <<: *app-restart
     image: mall/mall-auth:${APP_VERSION:-latest}

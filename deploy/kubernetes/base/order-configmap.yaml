@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mall-order-config
+  labels:
+    app.kubernetes.io/name: mall-order-provider
+    app.kubernetes.io/part-of: mall
+data:
+  NACOS_HOST: "nacos.prod.svc.cluster.local"
+  NACOS_PORT: "8848"
+  MYSQL_HOST: "mysql-order.prod.svc.cluster.local"
+  MYSQL_PORT: "3306"
+  MYSQL_DB: "mall_order"
+  MYSQL_USER: "mall_rw"
+  REDIS_HOST: "redis.prod.svc.cluster.local"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  ROCKETMQ_NAMESRV: "rocketmq-namesrv.prod.svc.cluster.local:9876"
+  PAY_TIMEOUT_MINUTES: "30"
+  DB_POOL_MAX: "30"
+  DB_POOL_MIN: "10"
+  TRACING_SAMPLE: "0.1"
+  JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"

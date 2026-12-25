@@ -37,11 +37,13 @@ env_value() {
 PRODUCT_HTTP_PORT="${PRODUCT_HTTP_PORT:-$(env_value PRODUCT_HTTP_PORT)}"
 USER_HTTP_PORT="${USER_HTTP_PORT:-$(env_value USER_HTTP_PORT)}"
 INVENTORY_HTTP_PORT="${INVENTORY_HTTP_PORT:-$(env_value INVENTORY_HTTP_PORT)}"
+ORDER_HTTP_PORT="${ORDER_HTTP_PORT:-$(env_value ORDER_HTTP_PORT)}"
 AUTH_HTTP_PORT="${AUTH_HTTP_PORT:-$(env_value AUTH_HTTP_PORT)}"
 BFF_HTTP_PORT="${BFF_HTTP_PORT:-$(env_value BFF_HTTP_PORT)}"
 PRODUCT_HTTP_PORT="${PRODUCT_HTTP_PORT:-8082}"
 USER_HTTP_PORT="${USER_HTTP_PORT:-8085}"
 INVENTORY_HTTP_PORT="${INVENTORY_HTTP_PORT:-8086}"
+ORDER_HTTP_PORT="${ORDER_HTTP_PORT:-8087}"
 AUTH_HTTP_PORT="${AUTH_HTTP_PORT:-8084}"
 BFF_HTTP_PORT="${BFF_HTTP_PORT:-9801}"
 
@@ -130,6 +132,8 @@ check_http "mall-user-provider :${USER_HTTP_PORT}" \
     "http://localhost:${USER_HTTP_PORT}/actuator/health" "200"
 check_http "mall-inventory-provider :${INVENTORY_HTTP_PORT}" \
     "http://localhost:${INVENTORY_HTTP_PORT}/actuator/health" "200"
+check_http "mall-order-provider :${ORDER_HTTP_PORT}" \
+    "http://localhost:${ORDER_HTTP_PORT}/actuator/health" "200"
 check_http "mall-auth :${AUTH_HTTP_PORT}" \
     "http://localhost:${AUTH_HTTP_PORT}/actuator/health" "200"
 check_http "mall-bff-admin :${BFF_HTTP_PORT}" \

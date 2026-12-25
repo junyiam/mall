@@ -30,8 +30,8 @@ dubbo:
   registry:
     address: nacos://${NACOS_HOST}:${NACOS_PORT:8848}
     register-mode: instance
-    parameters:
-      namespace: ${NACOS_NAMESPACE:prod}
+    # 与 product/inventory 保持一致使用 Nacos 默认命名空间，
+    # 多环境隔离由独立 Nacos 实例或显式 NACOS_NAMESPACE 注入，不在配置里硬编码 prod
   provider:
     delay: -1                # 必须手动 QoS online，避免发布期间流量尖刺
     validation: true

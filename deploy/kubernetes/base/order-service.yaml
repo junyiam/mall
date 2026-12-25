@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mall-order-provider
+  labels:
+    app.kubernetes.io/name: mall-order-provider
+    app.kubernetes.io/part-of: mall
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mall-order-provider
+  ports:
+    - name: http
+      port: 8087
+      targetPort: http
+    - name: dubbo
+      port: 50055
+      targetPort: dubbo

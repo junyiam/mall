@@ -1,6 +1,8 @@
 package com.juny.mall.order.provider.infrastructure.id;
 
 
+import com.juny.mall.order.provider.application.port.OrderNoPort;
+
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -12,7 +14,7 @@ import java.time.format.DateTimeFormatter;
  * <p>
  * Created by jun.Y on 2026/12/23
  */
-public class OrderNoGenerator {
+public class OrderNoGenerator implements OrderNoPort {
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter TS_FMT =
@@ -27,6 +29,7 @@ public class OrderNoGenerator {
         this.nodeId = (int) (workerId % 100);
     }
 
+    @Override
     public synchronized String nextOrderNo() {
         long second = System.currentTimeMillis() / 1000;
         if (second == lastSecond) {

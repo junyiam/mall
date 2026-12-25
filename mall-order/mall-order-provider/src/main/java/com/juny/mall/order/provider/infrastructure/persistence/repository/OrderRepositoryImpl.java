@@ -46,7 +46,11 @@ public class OrderRepositoryImpl implements OrderRepository {
         po.setUpdatedAt(now);
         po.setVersion(0);
         orderMapper.insert(po);
-        order.assignId(po.getId());
+        // 应用层在锁定库存前已预分配 orderId（作为库存操作幂等键），此处不得再次 assignId，
+        // 否则领域聚合的 ID 不可变约束会抛异常导致整个创建事务回滚。
+        if (order.getId() == null) {
+            order.assignId(po.getId());
+        }
 
         for (OrderItem item : order.getItems()) {
             OrderItemPO itemPO = converter.toItemPO(

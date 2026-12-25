@@ -14,7 +14,7 @@ import java.util.List;
 public record CreateOrderRequest(
         @NotNull @Positive Long userId,
         @NotBlank @Size(max = 64) String idempotencyKey,
-        @NotNull @Positive Long AddressId,
+        @NotNull @Positive Long addressId,
         @NotEmpty @Valid List<OrderLineInput> lines,
         @Size(max = 256) String remark
 ) implements Serializable {

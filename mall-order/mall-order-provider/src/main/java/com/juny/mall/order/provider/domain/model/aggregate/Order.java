@@ -143,12 +143,13 @@ public class Order {
             throw new OrderDomainException(
                     "订单状态[" + status + "]不允许支付，仅 PENDING_PAYMENT 可支付");
         }
-        if (LocalDateTime.now().isAfter(payDeadline)) {
+        // 使用应用层传入的统一时钟时间，而非 LocalDateTime.now()，避免时区不一致
+        if (paidAt.isAfter(payDeadline)) {
             throw new OrderDomainException("订单已超过支付截止时间");
         }
         this.status = OrderStatus.PAID;
         this.paidAt = paidAt;
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = paidAt;
     }
 
     /**
@@ -166,7 +167,7 @@ public class Order {
         this.status = OrderStatus.CANCELLED;
         this.cancelledAt = cancelAt;
         this.cancelReason = reason;
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = cancelAt;
     }
 
     /**

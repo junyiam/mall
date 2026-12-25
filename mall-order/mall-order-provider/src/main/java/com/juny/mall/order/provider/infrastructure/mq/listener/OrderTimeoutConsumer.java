@@ -1,6 +1,7 @@
 package com.juny.mall.order.provider.infrastructure.mq.listener;
 
 
+import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.order.provider.application.service.OrderCancelAppService;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
 import com.juny.mall.order.provider.domain.model.enums.OrderStatus;
@@ -42,7 +43,13 @@ public class OrderTimeoutConsumer implements RocketMQListener<Long> {
             }
             cancelService.cancel(order.getUserId(), orderId, "TIMEOUT");
             log.info("order auto cancelled on timeout, orderId={}", orderId);
+        } catch (BizException e) {
+            // 订单不存在 / 已支付 / 已取消等业务冲突：重试不会改变结果，
+            // 记录后正常确认消息，避免 RocketMQ 无限重试最终进入死信队列。
+            log.warn("timeout cancel skipped, orderId={}, code={}, reason={}",
+                    orderId, e.getErrorCode().getCode(), e.getMessage());
         } catch (Exception e) {
+            // 系统/下游异常（如库存服务不可用）：抛出由 MQ 重试，依靠库存幂等键保证安全。
             log.error("timeout cancel failed, orderId={}", orderId, e);
             throw e;
         }

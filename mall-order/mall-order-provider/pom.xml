@@ -33,6 +33,10 @@
             <groupId>com.juny.mall</groupId>
             <artifactId>mall-inventory-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.juny.mall</groupId>
+            <artifactId>mall-user-api</artifactId>
+        </dependency>
 
         <!-- ==================== 公共模块（统一响应、错误码、工具类） ==================== -->
         <dependency>

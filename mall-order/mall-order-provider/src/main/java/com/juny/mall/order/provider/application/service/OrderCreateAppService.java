@@ -9,6 +9,8 @@ import com.juny.mall.order.provider.application.assembler.OrderAssembler;
 import com.juny.mall.order.provider.application.command.CreateOrderCommand;
 import com.juny.mall.order.provider.application.port.AddressPort;
 import com.juny.mall.order.provider.application.port.InventoryPort;
+import com.juny.mall.order.provider.application.port.OrderEventPort;
+import com.juny.mall.order.provider.application.port.OrderNoPort;
 import com.juny.mall.order.provider.application.port.ProductQueryPort;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
 import com.juny.mall.order.provider.domain.model.aggregate.OrderItem;
@@ -17,13 +19,13 @@ import com.juny.mall.order.provider.domain.model.valueobject.OrderNo;
 import com.juny.mall.order.provider.domain.model.valueobject.ReceiverInfo;
 import com.juny.mall.order.provider.domain.repository.OrderRepository;
 import com.juny.mall.order.provider.exception.OrderErrorCode;
-import com.juny.mall.order.provider.infrastructure.id.OrderNoGenerator;
-import com.juny.mall.order.provider.infrastructure.mq.producer.OrderEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,15 +56,20 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class OrderCreateAppService {
 
-    private static final int PAY_TIMEOUT_MINUTES = 30;
-
     private final OrderRepository orderRepository;
     private final InventoryPort inventoryPort;
     private final AddressPort addressPort;
     private final ProductQueryPort productQueryPort;
-    private final OrderNoGenerator orderNoGenerator;
+    private final OrderNoPort orderNoGenerator;
     private final SnowflakeIdGenerator idGen;
-    private final OrderEventPublisher eventPublisher;
+    private final OrderEventPort eventPublisher;
+    private final Clock clock;
+
+    /**
+     * 支付超时分钟数，与延迟取消消息使用同一配置。
+     */
+    @Value("${mall.order.pay-timeout-minutes:30}")
+    private long payTimeoutMinutes;
 
     @Transactional(rollbackFor = Exception.class)
     public OrderDetailResponse createOrder(CreateOrderCommand cmd) {
@@ -104,9 +111,9 @@ public class OrderCreateAppService {
             inventoryPort.lockStock(item.getSkuId(), item.getQuantity(), orderId);
         }
 
-        // 5. 构建聚合根并落库
-        LocalDateTime payDeadline = LocalDateTime.now()
-                .plusMinutes(PAY_TIMEOUT_MINUTES);
+        // 5. 构建聚合根并落库（时间统一取自注入的 Clock，避免依赖 JVM 默认时区）
+        LocalDateTime payDeadline = LocalDateTime.now(clock)
+                .plusMinutes(payTimeoutMinutes);
         Order order = Order.create(
                 cmd.userId(), cmd.idempotencyKey(), new OrderNo(orderNo),
                 items, Money.zero(), Money.zero(), receiver,

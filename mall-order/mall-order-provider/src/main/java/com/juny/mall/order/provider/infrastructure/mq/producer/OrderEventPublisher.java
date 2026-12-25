@@ -2,14 +2,15 @@ package com.juny.mall.order.provider.infrastructure.mq.producer;
 
 
 import com.juny.mall.comm.auth.AuthConstants;
+import com.juny.mall.order.provider.application.port.OrderEventPort;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
-import com.juny.mall.order.provider.domain.model.enums.OrderStatus;
 import com.juny.mall.order.provider.infrastructure.mq.message.OrderCreatedMessage;
 import com.juny.mall.order.provider.infrastructure.mq.message.OrderStatusChangedMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -28,7 +29,7 @@ import java.time.Duration;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class OrderEventPublisher {
+public class OrderEventPublisher implements OrderEventPort {
 
     private static final String TOPIC_CREATED = "order-created-topic";
     private static final String TOPIC_PAID = "order-paid-topic";
@@ -37,6 +38,13 @@ public class OrderEventPublisher {
 
     private final RocketMQTemplate rocketMQTemplate;
 
+    /**
+     * 支付超时分钟数，需与订单 payDeadline、broker 定时消息保持一致。
+     */
+    @Value("${mall.order.pay-timeout-minutes:30}")
+    private long payTimeoutMinutes;
+
+    @Override
     public void publishOrderCreated(Order order) {
         runAfterCommit(() -> {
             OrderCreatedMessage msg = new OrderCreatedMessage(
@@ -44,14 +52,18 @@ public class OrderEventPublisher {
                     order.getPayAmount().amount(), order.getPayDeadline(),
                     order.getCreatedAt(), MDC.get(AuthConstants.MDC_TRACE_ID));
             rocketMQTemplate.syncSend(TOPIC_CREATED, msg);
-            // 延迟：30 分钟后检查
-            rocketMQTemplate.syncSend(TOPIC_TIMEOUT,
+            // 定时消息：到期后再检查订单是否仍待支付。
+            // 注意不能调用三参 syncSend(topic, msg, timeout)——第三个参数是「发送超时(ms)」
+            // 而非延迟时间，那样消息会立即投递，导致刚创建的订单被立刻超时取消。
+            rocketMQTemplate.syncSendDelayTimeMills(TOPIC_TIMEOUT,
                     MessageBuilder.withPayload(order.getId()).build(),
-                    (int) Duration.ofMinutes(30).toMillis());
-            log.info("order created event sent, orderId={}", order.getId());
+                    Duration.ofMinutes(payTimeoutMinutes).toMillis());
+            log.info("order created event sent, orderId={}, timeoutMinutes={}",
+                    order.getId(), payTimeoutMinutes);
         });
     }
 
+    @Override
     public void publishOrderPaid(Order order) {
         runAfterCommit(() -> {
             OrderStatusChangedMessage msg = new OrderStatusChangedMessage(
@@ -63,6 +75,7 @@ public class OrderEventPublisher {
         });
     }
 
+    @Override
     public void publishOrderCancelled(Order order) {
         runAfterCommit(() -> {
             OrderStatusChangedMessage msg = new OrderStatusChangedMessage(

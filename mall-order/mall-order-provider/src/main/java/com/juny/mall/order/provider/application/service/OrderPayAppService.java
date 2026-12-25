@@ -5,13 +5,13 @@ import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.order.api.dto.response.OrderDetailResponse;
 import com.juny.mall.order.provider.application.assembler.OrderAssembler;
 import com.juny.mall.order.provider.application.port.InventoryPort;
+import com.juny.mall.order.provider.application.port.OrderEventPort;
 import com.juny.mall.order.provider.domain.exception.OrderDomainException;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
 import com.juny.mall.order.provider.domain.model.aggregate.OrderItem;
 import com.juny.mall.order.provider.domain.model.enums.OrderStatus;
 import com.juny.mall.order.provider.domain.repository.OrderRepository;
 import com.juny.mall.order.provider.exception.OrderErrorCode;
-import com.juny.mall.order.provider.infrastructure.mq.producer.OrderEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,7 +33,7 @@ public class OrderPayAppService {
 
     private final OrderRepository orderRepository;
     private final InventoryPort inventoryPort;
-    private final OrderEventPublisher eventPublisher;
+    private final OrderEventPort eventPublisher;
     private final Clock clock;
 
     @Transactional(rollbackFor = Exception.class)
@@ -69,7 +69,7 @@ public class OrderPayAppService {
         // 发布订单已支付事件
         eventPublisher.publishOrderPaid(order);
 
-        log.info("order paid, orderId={}, paymentNo={}", order, paymentNo);
+        log.info("order paid, orderId={}, paymentNo={}", orderId, paymentNo);
         return OrderAssembler.INSTANCE.toDetailResponse(order);
     }
 }

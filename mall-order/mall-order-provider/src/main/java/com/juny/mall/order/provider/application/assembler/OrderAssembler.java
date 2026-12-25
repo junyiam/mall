@@ -5,10 +5,12 @@ import com.juny.mall.order.api.dto.response.OrderDetailResponse;
 import com.juny.mall.order.api.dto.response.OrderLineResponse;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
 import com.juny.mall.order.provider.domain.model.aggregate.OrderItem;
+import com.juny.mall.order.provider.domain.model.valueobject.Money;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -42,4 +44,11 @@ public interface OrderAssembler {
 
     @Mapping(target = "itemId", source = "id")
     OrderLineResponse toLineResponse(OrderItem item);
+
+    /**
+     * Money 值对象 → BigDecimal 金额，供明细的 unitPrice/subtotal 映射复用。
+     */
+    default BigDecimal map(Money money) {
+        return money == null ? null : money.amount();
+    }
 }

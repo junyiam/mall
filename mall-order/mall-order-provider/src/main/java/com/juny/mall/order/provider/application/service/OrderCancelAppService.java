@@ -5,12 +5,13 @@ import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.order.api.dto.response.OrderDetailResponse;
 import com.juny.mall.order.provider.application.assembler.OrderAssembler;
 import com.juny.mall.order.provider.application.port.InventoryPort;
+import com.juny.mall.order.provider.application.port.OrderEventPort;
+import com.juny.mall.order.provider.domain.exception.OrderDomainException;
 import com.juny.mall.order.provider.domain.model.aggregate.Order;
 import com.juny.mall.order.provider.domain.model.aggregate.OrderItem;
 import com.juny.mall.order.provider.domain.model.enums.OrderStatus;
 import com.juny.mall.order.provider.domain.repository.OrderRepository;
 import com.juny.mall.order.provider.exception.OrderErrorCode;
-import com.juny.mall.order.provider.infrastructure.mq.producer.OrderEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,8 +31,8 @@ public class OrderCancelAppService {
 
     private final OrderRepository orderRepository;
     private final InventoryPort inventoryPort;
-    private final OrderEventPublisher eventPublisher;
-    private Clock clock;
+    private final OrderEventPort eventPublisher;
+    private final Clock clock;
 
     @Transactional(rollbackFor = Exception.class)
     public OrderDetailResponse cancel(Long userId, Long orderId, String reason) {
@@ -47,8 +48,13 @@ public class OrderCancelAppService {
             return OrderAssembler.INSTANCE.toDetailResponse(order);
         }
 
-        // 状态机：仅 PENDING_PAYMENT 可取消
-        order.cancel(reason, LocalDateTime.now(clock));
+        // 状态机：仅 PENDING_PAYMENT 可取消。
+        // 并发支付等场景下状态可能已流转，领域异常统一翻译为业务错误码，不向上暴露领域异常。
+        try {
+            order.cancel(reason, LocalDateTime.now(clock));
+        } catch (OrderDomainException e) {
+            throw new BizException(OrderErrorCode.ORDER_STATUS_INVALID);
+        }
         orderRepository.update(order);
 
         // 释放锁定库存

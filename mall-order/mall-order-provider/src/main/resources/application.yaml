@@ -40,6 +40,9 @@ dubbo:
   registry:
     address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
     register-mode: instance
+    # Nacos 已开启认证，缺少凭据会导致注册、订阅及配置中心客户端鉴权失败
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
   provider:
     delay: -1
     validation: true

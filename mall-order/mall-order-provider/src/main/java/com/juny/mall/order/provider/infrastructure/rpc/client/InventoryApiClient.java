@@ -86,7 +86,7 @@ public class InventoryApiClient implements InventoryPort {
             return supplier.get();
         } catch (RpcException e) {
             log.error("inventory {} failed, traceId={}", operation,
-                    MDC.get(AuthConstants.MDC_OPERATOR_ID), e);
+                    MDC.get(AuthConstants.MDC_TRACE_ID), e);
             String remoteCode = RpcContext.getServerContext()
                     .getAttachment(AuthConstants.ATTACHMENT_ERROR_CODE);
             if (INVENTORY_INSUFFICIENT.equals(remoteCode)

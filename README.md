@@ -2,7 +2,7 @@
 
 电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）、用户域、库存域、订单域（下单、取消、支付确认、查询与超时自动取消），以及后台管理员认证服务；包含公共基础库、用户服务、商品服务、库存服务、订单服务、管理端 BFF 与认证服务。
 
-> **订单中心当前进度**：`mall-order-api` 契约（`OrderAPi` 与 DTO）和 `mall-order-provider` 的 DDD 分层实现（领域状态机、创建/取消/支付确认/查询用例、库存/地址/商品 Dubbo 防腐客户端、RocketMQ 超时取消消费者）已就绪，通过编译与单元测试，并已纳入 `docker-compose.app.yml`、`deploy.sh`、`healthcheck.sh` 与 Kubernetes 清单（端口 8087 / Dubbo 50055）。当前**尚缺 `OrderAPi` 的 Dubbo 门面实现与 BFF 编排**，因此订单容器只暴露 actuator 健康端点，业务 HTTP/Dubbo 入口待后续提交打通。
+> **订单中心当前进度**：`mall-order-api` 契约（`OrderAPi` 与 DTO）和 `mall-order-provider` 的 DDD 分层实现（领域状态机、创建/取消/支付确认/查询/分页用例、库存/地址/商品 Dubbo 防腐客户端、订单操作流水、RocketMQ 超时取消消费者与定时补偿任务）已就绪并通过编译与单元测试，也已纳入 `docker-compose.app.yml`、`deploy.sh`、`healthcheck.sh` 与 Kubernetes 清单（端口 8087 / Dubbo 50055）。收货地址经 `AddressApiClient` 调用本次 `mall-user-api` 新增的 `UserApi.getUserAddress` 按 ID 精确查询，订单服务与用户服务需随本次变更一同构建部署。此外当前**尚缺 `OrderAPi` 的 Dubbo 门面实现与 BFF 编排**，业务 HTTP/Dubbo 入口待后续提交打通。
 
 ---
 
@@ -68,8 +68,9 @@ mall/                          聚合根 pom，统一依赖版本管理
 │   └── mall-inventory-provider/ 库存服务实现（8086 / Dubbo 50054），库存与流水持久化
 ├── mall-order/                订单域父工程
 │   ├── mall-order-api/        OrderAPi 契约、请求/响应 record DTO、OrderStatusEnum
-│   └── mall-order-provider/   订单服务实现（8087 / Dubbo 50055，dev 50052）：
-│                              创建/取消/支付确认/查询用例、超时取消消费者、库存/商品/地址客户端
+│   └── mall-order-provider/   订单服务实现（8087 / Dubbo 50055，dev 关闭 QoS）：
+│                              创建/取消/支付确认/查询/分页用例、超时取消消费者与定时补偿、
+│                              库存/地址/商品客户端、订单操作流水
 ├── mall-bff/
 │   └── mall-bff-admin/        管理端 BFF（端口 9801）：JWT/RBAC 鉴权、审计切面、
 │                                  通过 Dubbo 调用商品、库存服务的 HTTP 聚合层
@@ -179,7 +180,7 @@ ProductApiFacade ──► AppService（用例编排）
 **创建链路（`OrderCreateAppService`）**：
 
 1. 按 `userId + idempotencyKey` 做幂等检查，命中直接返回原订单（库上还有 `uk_user_idem` 唯一索引兜底并发）；
-2. 经 `AddressPort`（`UserApi.listAddresses` 过滤）校验收货地址，经 `ProductQueryPort` 逐 SKU 拉取价格/名称/图片/规格形成订单快照；
+2. 经 `AddressPort` 端口校验收货地址——适配器 `AddressApiClient` 调 `UserApi.getUserAddress` 按 `customerId + addressId` 精确查询，地址不存在或不属于该用户时返回 null 并翻译为 `ADDRESS_INVALID`；再经 `ProductQueryPort` 逐 SKU 拉取价格/名称/图片/规格形成订单快照；
 3. 预生成雪花 `orderId` 作为库存操作幂等键，**先同步锁定库存**（`InventoryPort.lockStock`，失败抛 `403001`，不产生脏订单）；
 4. 本地 `@Transactional` 事务写入 `t_order` + `t_order_item`，订单号由 `OrderNoGenerator` 生成（14 位时间 + 2 位节点 + 6 位序列，共 22 位）；插入失败在 catch 中按同一 `orderId` 补偿释放已锁库存；
 5. 事务提交后（`afterCommit`）发送 `order-created-topic` 事件，并向 `order-timeout-topic` 投递 **RocketMQ 定时消息**（默认 30 分钟，`mall.order.pay-timeout-minutes` 可调，使用 `syncSendDelayTimeMills`，而非把超时毫秒误传给 `syncSend` 的发送超时参数）。
@@ -300,7 +301,7 @@ NACOS_PASSWORD=<.env.dev 中的 NACOS_PASSWORD> \
 
 启动成功标志：日志出现 `Started InventoryProviderApplication`，`curl http://localhost:8086/actuator/health` 返回 `{"status":"UP"}`。库存服务的 Redis 地址和密码分别通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 注入，健康检查包含 Redis 连通性，连接失败时健康接口返回 503。库存库需先导入 `deploy/docker-compose/init-sql/07-inventory-schema.sql`（流水唯一索引已内含）。已有 MySQL 数据卷不会自动重跑初始化脚本。
 
-订单服务（端口 8087，Dubbo Triple 50055，dev 下 Dubbo 端口 50052）：
+订单服务（端口 8087，Dubbo Triple 50055；dev 仅关闭 QoS，Dubbo 端口仍为 50055）：
 
 ```bash
 cd mall-order/mall-order-provider
@@ -432,7 +433,7 @@ docker build --build-arg MODULE_PATH=mall-bff/mall-bff-admin \
 - 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar；Maven 仓库使用 BuildKit cache mount 复用依赖
 - 构建层通过 `docker/maven-settings.xml` 配置阿里云 Maven 公共代理，避免容器内直连 Maven Central 过慢；该文件只含镜像地址、无凭据
 - 非 root 用户运行并创建可写家目录，内置 `HEALTHCHECK` 探测 `/actuator/health`
-- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，inventory-provider 8086/50054/22227，order-provider 8087/50055/22228（dev Dubbo 端口 50052 且关闭 QoS），auth 8084，bff-admin 9801/22224
+- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，inventory-provider 8086/50054/22227，order-provider 8087/50055/22228（dev 仅关闭 QoS，Dubbo 端口保持 50055），auth 8084，bff-admin 9801/22224
 
 ### 4.2 Docker Compose 部署应用
 
@@ -504,7 +505,7 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 | 8087 | mall-order-provider HTTP / actuator | 订单服务（当前无业务 HTTP 入口，仅 actuator） |
 | 8084 | mall-auth HTTP / actuator | 认证服务，管理员登录入口 `/api/auth/admin/login` |
 | 9801 | mall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
-| 50052 / 50053 / 50054 / 50055 | Dubbo Triple | 分别对应 product / user / inventory / order-provider；order 的 dev profile 改用 50052 |
+| 50052 / 50053 / 50054 / 50055 | Dubbo Triple | 分别对应 product / user / inventory / order-provider，各 profile 端口保持一致 |
 | 22224 / 22225 / 22227 / 22228 | Dubbo QoS | 分别对应 bff-admin / user / inventory / order-provider；inventory、order 的 dev profile 关闭 QoS |
 | 3306 | MySQL `mall-mysql-db`（`mall_user` / `mall_auth` / `mall_product` / `mall_inventory` / `mall_order`） | 五库共用同一实例，应用账号 `mall_rw` |
 | 6379 | Redis | |

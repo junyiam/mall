@@ -12,6 +12,8 @@ import com.juny.mall.product.api.dto.request.PresignUploadRequest;
 import com.juny.mall.product.api.dto.request.UploadProductImageRequest;
 import com.juny.mall.product.api.dto.response.PresignUploadResponse;
 import com.juny.mall.product.api.dto.response.UploadProductImageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +38,7 @@ import java.io.IOException;
  * <p>
  * Created by jun.Y on 2026/12/26
  */
+@Tag(name = "商品管理", description = "后台上传商品图片接口")
 @Slf4j
 @RestController
 @RequestMapping("/api/admin/product/image")
@@ -49,6 +52,7 @@ public class AdminProductImageController {
      * MultipartFile 读取字节后转发给 product-service——
      * 图片字节经 Dubbo 传输，适合后台低频上传。
      */
+    @Operation(summary = "后端中转上传图片", description = "后端中转上传图片")
     @PostMapping("/upload")
     @PreAuthorize("hasPermission('product', 'UPDATE')")
     @AuditLog(module = "PRODUCT_IMAGE", action = "UPLOAD", bizId = "#file.originalFilename")
@@ -81,6 +85,7 @@ public class AdminProductImageController {
      * 预签名直传：后端只签发 URL，前端 PUT 上传。
      * 高并发/大图场景推荐使用此接口。
      */
+    @Operation(summary = "前端预签名上传图片", description = "前端预签名上传图片")
     @PostMapping("/presign")
     @PreAuthorize("hasPermission('product', 'UPDATE')")
     public ApiResponse<AdminImageUploadVO> presign(

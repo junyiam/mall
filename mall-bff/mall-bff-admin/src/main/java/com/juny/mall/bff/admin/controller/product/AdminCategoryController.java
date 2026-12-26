@@ -6,6 +6,8 @@ import com.juny.mall.bff.admin.dto.request.AdminListCategoriesRequest;
 import com.juny.mall.bff.admin.dto.response.AdminCategoryNodeVO;
 import com.juny.mall.comm.api.ApiResponse;
 import com.juny.mall.product.api.dto.response.CategoryNodeResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +29,7 @@ import java.util.List;
  * <p>
  * Created by jun.Y on 2026/12/26
  */
+@Tag(name = "商品类目管理", description = "商品类目管理接口")
 @RestController
 @RequestMapping("/api/admin/category")
 @RequiredArgsConstructor
@@ -45,6 +48,7 @@ public class AdminCategoryController {
      * </ul>
      * 后台 {@code includeDisabled} 默认 true——管理员看全部类目含禁用。
      */
+    @Operation(summary = "查询父类目下直接子类目列表", description = "查询父类目下直接子类目列表")
     @GetMapping("/list")
     @PreAuthorize("hasPermission('product', 'VIEW')")
     public ApiResponse<List<AdminCategoryNodeVO>> list(

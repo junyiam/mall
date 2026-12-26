@@ -48,9 +48,10 @@ public class CategoryApiFacade implements CategoryApi {
                     operation, bizKey, e.getMessage());
             throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID);
         } catch (Exception e) {
-            log.error("unexcepted exception in {}, bizKey={}, traceId={}",
-                    operation, bizKey, MDC.get(AuthConstants.MDC_TRACE_ID));
-            throw new SystemException(ProductErrorCode.PRODUCT_DB_ERROR);
+            // 最后一个参数传 Throwable，SLF4J 才会打印完整堆栈；SystemException 保留 cause
+            log.error("unexpected exception in {}, bizKey={}, traceId={}",
+                    operation, bizKey, MDC.get(AuthConstants.MDC_TRACE_ID), e);
+            throw new SystemException(ProductErrorCode.PRODUCT_DB_ERROR, e);
         }
     }
 

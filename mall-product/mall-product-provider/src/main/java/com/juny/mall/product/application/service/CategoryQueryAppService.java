@@ -20,7 +20,8 @@ import java.util.List;
  * <p>
  * <b>参数校验</b>：
  * <ul>
- *   <li>{@code parentId} 不能为 null 且不能为负数</li>
+ *   <li>{@code parentId} 不能为 null 且不能为负数；<b>{@code 0} 是合法值</b>，
+ *       表示查询一级类目（t_category 一级类目的 parent_id=0），不得按"正数 ID"误杀</li>
  *   <li>{@code includeDisabled} 为 null 时默认 false（只看启用类目）</li>
  * </ul>
  * 不校验 {@code parentId} 是否存在——{@code listByParentId} 对不存在的
@@ -43,7 +44,9 @@ public class CategoryQueryAppService {
      */
     public List<CategoryNodeResponse> listCategories(ListCategoriesRequest request) {
         Long parentId = request.parentId();
-        if (parentId == null || parentId <= 0) {
+        // 注意：parentId=0 表示一级类目根节点，是契约明确允许的值；
+        // 这里只能拦截 null 与负数，不能写成 parentId <= 0
+        if (parentId == null || parentId < 0) {
             throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID);
         }
         boolean includeDisabled = Boolean.TRUE.equals(request.includeDisabled());

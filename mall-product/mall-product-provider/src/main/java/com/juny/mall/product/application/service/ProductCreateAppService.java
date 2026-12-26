@@ -10,7 +10,7 @@ import com.juny.mall.product.api.dto.response.ProductDetailResponse;
 import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
 import com.juny.mall.product.application.command.CreateProductCommand;
-import com.juny.mall.product.application.port.BrandPort;
+import com.juny.mall.product.application.port.query.BrandQueryPort;
 import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
@@ -45,7 +45,7 @@ public class ProductCreateAppService {
 
     private final ProductRepository productRepository;
     private final CategoryQueryPort categoryQueryPort;
-    private final BrandPort brandPort;
+    private final BrandQueryPort brandQueryPort;
     private final ProductCacheRepository cacheRepository;
     private final ProductEventPublisher eventPublisher;
     private final SnowflakeIdGenerator idGen;
@@ -63,7 +63,7 @@ public class ProductCreateAppService {
         // 2. 检验品牌是否存在（品牌是可选属性，brandId 为 null 时跳过）
         String brandName = null;
         if (cmd.brandId() != null) {
-            BrandDTO brand = brandPort.getById(cmd.brandId());
+            BrandDTO brand = brandQueryPort.getById(cmd.brandId());
             if (brand == null) {
                 throw new BizException(ProductErrorCode.BRAND_NOT_FOUND);
             }

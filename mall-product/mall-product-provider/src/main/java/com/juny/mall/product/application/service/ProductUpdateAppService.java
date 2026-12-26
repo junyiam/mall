@@ -9,7 +9,7 @@ import com.juny.mall.product.api.dto.response.ProductDetailResponse;
 import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
 import com.juny.mall.product.application.command.UpdateProductCommand;
-import com.juny.mall.product.application.port.BrandPort;
+import com.juny.mall.product.application.port.query.BrandQueryPort;
 import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
@@ -74,7 +74,7 @@ public class ProductUpdateAppService {
 
     private final ProductRepository productRepository;
     private final CategoryQueryPort categoryQueryPort;
-    private final BrandPort brandPort;
+    private final BrandQueryPort brandQueryPort;
     private final ProductCacheRepository cacheRepository;
     private final ProductEventPublisher eventPublisher;
     private final SnowflakeIdGenerator idGen;
@@ -98,7 +98,7 @@ public class ProductUpdateAppService {
         // ③ 品牌变更：非 null 时校验品牌存在，取品牌名快照
         String brandName = null;
         if (cmd.brandId() != null) {
-            BrandDTO brand = brandPort.getById(cmd.brandId());
+            BrandDTO brand = brandQueryPort.getById(cmd.brandId());
             if (brand == null) {
                 throw new BizException(ProductErrorCode.BRAND_NOT_FOUND);
             }

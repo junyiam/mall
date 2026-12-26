@@ -6,8 +6,8 @@ import com.juny.mall.product.api.dto.comm.SkuDTO;
 import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.command.CreateProductCommand;
 import com.juny.mall.product.application.command.UpdateProductCommand;
-import com.juny.mall.product.application.port.BrandPort;
 import com.juny.mall.product.application.port.CategoryQueryPort;
+import com.juny.mall.product.application.port.query.BrandQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
@@ -49,7 +49,7 @@ class ProductInventoryInitServiceTest {
     @Mock ProductRepository productRepository;
     @Mock
     CategoryQueryPort categoryQueryPort;
-    @Mock BrandPort brandPort;
+    @Mock BrandQueryPort brandQueryPort;
     @Mock ProductCacheRepository cacheRepository;
     @Mock ProductEventPublisher eventPublisher;
     @Mock SnowflakeIdGenerator idGen;

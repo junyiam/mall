@@ -167,7 +167,7 @@ ProductApiFacade ──► AppService（用例编排）
 - `AdminSecurityConfig`：无状态会话、关闭 CSRF/表单登录，仅 `/health`、`/actuator/health`、`/actuator/info` 免认证，其余请求一律 `authenticated()`；未认证返回 401、权限不足返回 403，响应体均为 `ApiResponse` 错误信封；
 - `JwtAuthenticationFilter`：解析 `Authorization: Bearer <token>`，验签并强制 `userType=ADMIN`（CUSTOMER token 访问后台直接拒绝），通过后把权限点映射为 `GrantedAuthority` 写入 `SecurityContext`，操作人 ID 写入 MDC（键 `operatorId`）；
 - `BffPermissionEvaluator`：支撑 SpEL `hasPermission('product', 'CREATE')`，拼接为 `product:CREATE` 后与 token 权限点集合匹配。**必须通过 `MethodSecurityExpressionHandler` 显式注册**，否则 `@EnableMethodSecurity` 默认使用 `DenyAllPermissionEvaluator`，所有 `hasPermission` 恒为 false；
-- 控制器方法级权限：create/update/delete/detail/page 分别要求 `product:CREATE/UPDATE/DELETE/VIEW/VIEW`，权限点种子见 `02-user-data.sql`；
+- 控制器方法级权限：create/update/delete/detail/page 分别要求 `product:CREATE/UPDATE/DELETE/VIEW/VIEW`；类目懒加载 `GET /api/admin/category/list` 复用 `product:VIEW`，商品图片上传/预签名 `/api/admin/product/image/**` 要求 `product:UPDATE`；权限点种子见 `02-user-data.sql`；
 - `@AuditLog` + `AuditLogAspect`：环绕切面记录模块、动作、操作人、成败、耗时与 traceId，当前落日志供采集，后续可替换为审计表/审计服务；
 - `ProductApiClient` 发起 Dubbo 调用时经 attachment 透传 `operator.id`/`operator.name`，并读取 Provider 回传的 `error.code` 透传下游业务错误码。
 
@@ -192,6 +192,21 @@ ProductApiFacade ──► AppService（用例编排）
 **错误码**：订单域 BB=03，定义在 `OrderErrorCode`（`103xxx` 参数、`203xxx` 业务状态、`303xxx` 系统/DB、`4030xx` 库存、`4031xx` 商品、`4032xx` 用户地址）。
 
 > 订单服务已接入 Docker Compose / `deploy.sh` / `healthcheck.sh` 与 Kubernetes（`mall-order-provider`，8087/50055），但**尚未提供 `OrderAPi` 的 Dubbo 门面实现与 BFF 编排**；`mall-order-api` 契约与服务内用例、仓储、MQ 消费者可独立编译与单测，面向前端的端到端 HTTP/Dubbo 链路待后续提交打通。
+
+### 2.7 商品中心（mall-product）
+
+商品中心按 DDD 分层，包根 `com.juny.mall.product`：`domain`（`Product` 聚合根含 `mainImage`、`Sku` 实体含 `skuImage`、商品状态机 `DRAFT → ON_SHELF → OFF_SHELF → DELETED`、`ProductNo`/`Money`/`CategoryPath` 值对象，零框架依赖）、`application`（创建/编辑/上下架/分页查询、类目懒查询、图片上传用例与 `CategoryQueryPort`/`BrandPort` 等端口）、`infrastructure`（MyBatis-Plus 仓储、Caffeine 类目缓存、RustFS(S3 兼容) 图片存储、Dubbo 门面）。
+
+**类目三级懒加载**：后台类目选择器通过 `GET /api/admin/category/list?parentId=` 按层拉取直接子类目，链路为 BFF `AdminCategoryController` → `CategoryApi`（mall-product-api Dubbo 契约）→ `CategoryApiFacade` → `CategoryQueryAppService` → `CategoryQueryPortImpl`。`parentId=0`（也是 BFF 缺省值）查询一级类目（种子数据中一级类目的 `parent_id=0`，**0 是合法根 ID，服务端只拒绝 null/负数**）；点击某类目再以其 `categoryId` 作为 `parentId` 查询下一级，结果按 `sort DESC, id ASC` 排序。类目是本地广播表 `t_category`，`CategoryQueryPortImpl` 用两个 Caffeine 缓存承载读多写少场景：子列表按 `parentId`、单条类目按 `categoryId`，容量均为 5000、写后 10 分钟过期；子列表缓存存全量数据（含禁用），C 端语义用 `includeDisabled=false` 在内存过滤 `status=1`，避免按状态缓存两份。
+
+**商品图片（RustFS / S3 兼容对象存储）**：图片上传与商品保存解耦，由 `AdminProductImageController`（`/api/admin/product/image`，两个端点均要求 `product:UPDATE`）提供两种模式：
+
+- `POST /upload`：`multipart/form-data` 后端中转，表单字段 `file`（≤5MB，仅 jpg/jpeg/png/webp）与可选 `productId`/`skuId`；product 侧 `ProductImageValidator` 依次校验扩展名白名单、精确 Content-Type 与文件魔数（JPEG `FF D8 FF`、PNG `89 50 4E 47`、WEBP `RIFF…WEBP`），再由 `ProductImageStorage`（AWS SDK v2，S3Client 开启 `forcePathStyle(true)`）写入 RustFS，返回公开访问 `imageUrl` 与对象键 `objectKey`。BFF 配置 `spring.servlet.multipart.max-file-size=5MB`、`max-request-size=10MB`，超限抛 `MaxUploadSizeExceededException` 并由全局异常处理转为 `100400`。
+- `POST /presign`：申请有效期 15 分钟的预签名 PUT URL，前端直接把**原始图片字节** PUT 到 RustFS（`Content-Type` 必须与申请时一致），图片流量不经过应用服务器；`S3Presigner` 同样开启 path-style。预签名模式服务端看不到字节，只校验扩展名/Content-Type，强校验场景应使用中转上传。
+
+上传返回的 `imageUrl` 在创建/编辑商品时填入顶层 `mainImage`（落 `t_product.main_image`）或 `skus[].skuImage`（落 `t_sku.sku_image`）；编辑商品时 `mainImage` 不传或为 `null` 表示保留原图，传空字符串 `""` 表示清空主图。对象键规范为 `products/{productId|temp}/{skuId|main}/{uuid}.{ext}`，商品未创建时的临时上传落在 `products/temp/` 前缀，商品保存后不迁移对象。连接配置前缀 `mall.storage.rustfs`（`endpoint`/`access-key`/`secret-key`/`bucket`/`public-domain`/`presign-minutes`/`max-image-bytes`），dev/prod 可用 `RUSTFS_ENDPOINT`、`RUSTFS_ACCESS_KEY`、`RUSTFS_SECRET_KEY`、`CDN_DOMAIN` 环境变量覆盖；端到端使用需提供可达的 RustFS 或任意 S3 兼容服务（本地开发机默认未启动该服务，宿主机 9000 端口需自行映射/部署）。
+
+**错误码**：商品域 BB=02，定义在 `ProductErrorCode`（`102xxx` BFF 参数、`202xxx` 业务状态，含 `202015` 商品图片格式不合法、`202014` SKU 信息变更；`302xxx` 系统/DB，含 `302004` 商品图片上传失败；`4020xx` 下游库存/类目服务错误）。
 
 ---
 

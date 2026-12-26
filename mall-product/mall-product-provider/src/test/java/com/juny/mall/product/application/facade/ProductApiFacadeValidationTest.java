@@ -19,14 +19,14 @@ class ProductApiFacadeValidationTest {
 
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
     private final ProductApiFacade facade = new ProductApiFacade(
-            null, null, null, null, null, null, null, validator);
+            null, null, null, null, null, null, null, null, validator);
 
     @Test
     void createProduct_should_reject_negative_stock_for_dubbo_caller() {
         SkuDTO sku = new SkuDTO(null, "SKU", new BigDecimal("10.00"),
                 null, null, -1, Map.of());
         CreateProductRequest request = new CreateProductRequest(
-                "商品", 1L, null, List.of(sku));
+                "商品", 1L, null, List.of(sku), null);
 
         assertThatThrownBy(() -> facade.createProduct(request))
                 .isInstanceOf(BizException.class)

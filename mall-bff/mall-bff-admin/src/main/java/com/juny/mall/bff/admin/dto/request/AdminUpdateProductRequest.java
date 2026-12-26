@@ -27,5 +27,8 @@ public record AdminUpdateProductRequest(
 
         @Size(max = 200)
         @Valid
-        List<AdminSkuRequest> skus
+        List<AdminSkuRequest> skus,
+
+        @Size(max = 512, message = "商品主图URL不能超过512字符")
+        String mainImage
 ) {}

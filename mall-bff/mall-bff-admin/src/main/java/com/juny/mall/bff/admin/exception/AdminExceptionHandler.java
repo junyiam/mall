@@ -12,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
 
@@ -58,6 +59,18 @@ public class AdminExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
         return ResponseEntity.status(CommonErrorCode.FORBIDDEN.getHttpStatus())
                 .body(ApiResponse.fail(CommonErrorCode.FORBIDDEN));
+    }
+
+    /**
+     * 上传文件超过 spring.servlet.multipart 限制（当前单文件 5MB）。
+     * 必须在进入 Controller 前解析 multipart 时处理，否则会落入兜底 500。
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUploadSizeExceeded(
+            MaxUploadSizeExceededException e) {
+        log.warn("upload rejected: multipart size limit exceeded: {}", e.getMessage());
+        return ResponseEntity.status(CommonErrorCode.PARAM_INVALID.getHttpStatus())
+                .body(ApiResponse.fail(CommonErrorCode.PARAM_INVALID));
     }
 
     @ExceptionHandler(Exception.class)

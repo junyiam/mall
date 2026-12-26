@@ -65,7 +65,7 @@ class ProductInventoryInitServiceTest {
         when(idGen.nextId()).thenReturn(11L, 1L);
 
         createService.createProduct(new CreateProductCommand(
-                "商品", 1L, null, List.of(sku(null, "新SKU", "10.00", 10))));
+                "商品", 1L, null, List.of(sku(null, "新SKU", "10.00", 10)), null));
 
         verify(inventoryApiClient).initializeStock(11L, 10, 0L);
     }
@@ -77,13 +77,13 @@ class ProductInventoryInitServiceTest {
         Product product = Product.reconstitute(
                 new ProductId(1L), "P20261218000001", "商品", 1L,
                 CategoryPath.of("1"), null, ProductStatus.OFF_SHELF,
-                List.of(existing), now, now);
+                List.of(existing), now, now, null);
         when(productRepository.findById(new ProductId(1L))).thenReturn(Optional.of(product));
         when(idGen.nextId()).thenReturn(22L);
 
         updateService.updateProduct(new UpdateProductCommand(1L, "新名称", null, null,
                 List.of(sku(11L, "旧SKU改价", "12.00", 999),
-                        sku(null, "新增SKU", "20.00", 7))));
+                        sku(null, "新增SKU", "20.00", 7)), null));
 
         ArgumentCaptor<Product> productCaptor = ArgumentCaptor.forClass(Product.class);
         verify(productRepository).update(productCaptor.capture());
@@ -104,12 +104,12 @@ class ProductInventoryInitServiceTest {
         Product product = Product.reconstitute(
                 new ProductId(1L), "P20261218000001", "商品", 1L,
                 CategoryPath.of("1"), null, ProductStatus.OFF_SHELF,
-                List.of(existingSku()), LocalDateTime.now(), LocalDateTime.now());
+                List.of(existingSku()), LocalDateTime.now(), LocalDateTime.now(), null);
         when(productRepository.findById(new ProductId(1L))).thenReturn(Optional.of(product));
 
         assertThatThrownBy(() -> updateService.updateProduct(new UpdateProductCommand(
                 1L, "旧页面编辑", null, null,
-                List.of(sku(null, "旧SKU", "12.00", null)))))
+                List.of(sku(null, "旧SKU", "12.00", null)), null)))
                 .isInstanceOf(BizException.class)
                 .satisfies(e -> assertThat(((BizException) e).getErrorCode())
                         .isEqualTo(ProductErrorCode.SKU_ID_REQUIRED));

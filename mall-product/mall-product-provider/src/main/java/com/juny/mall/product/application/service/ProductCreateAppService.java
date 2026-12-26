@@ -82,7 +82,8 @@ public class ProductCreateAppService {
                 CategoryPath.of(category.categoryPath()),
                 brandName,
                 skus,
-                productNo
+                productNo,
+                cmd.mainImage()
         );
         product.assignId(new ProductId(idGen.nextId()));
 
@@ -143,7 +144,8 @@ public class ProductCreateAppService {
                     product.getId(), newProductNo, product.getProductName(),
                     product.getCategoryId(), product.getCategoryPath(),
                     product.getBrandName(), product.getStatus(),
-                    regenerated, product.getCreatedAt(), product.getUpdatedAt());
+                    regenerated, product.getCreatedAt(), product.getUpdatedAt(),
+                    product.getMainImage());
             try {
                 productRepository.save(retryProduct);
                 return retryProduct;

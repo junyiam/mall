@@ -40,7 +40,8 @@ public interface ProductQueryMapper {
                 po.getId(), po.getProductName(), po.getCategoryId(),
                 po.getCategoryPath(), po.getBrandName(), po.getStatus(),
                 List.of(), // 列表而不返回 SKU 明细，避免 N+1 查询
-                po.getCreatedAt(), po.getUpdatedAt()
+                po.getCreatedAt(), po.getUpdatedAt(),
+                po.getMainImage()
         );
     }
 }

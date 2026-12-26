@@ -24,7 +24,8 @@ public record UpdateProductCommand(
         String productName,
         Long categoryId,
         Long brandId,
-        List<SkuDTO> skus
+        List<SkuDTO> skus,
+        String mainImage
 ) {
     public UpdateProductCommand {
         if (productId == null || productId <= 0) {

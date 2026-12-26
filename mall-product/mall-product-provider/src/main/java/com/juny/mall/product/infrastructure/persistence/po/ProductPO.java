@@ -17,6 +17,8 @@ public class ProductPO {
     private Long id;
     private String productNo;
     private String productName;
+    /** 商品主图 URL，落库 t_product.main_image */
+    private String mainImage;
     private Long categoryId;
     private String categoryPath;
     private String brandName;

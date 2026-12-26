@@ -13,6 +13,7 @@ import com.juny.mall.product.api.dto.response.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.config.annotation.Method;
 import org.apache.dubbo.rpc.RpcContext;
 import org.apache.dubbo.rpc.RpcException;
 import org.slf4j.MDC;
@@ -31,7 +32,13 @@ import java.util.function.Supplier;
 public class ProductApiClient {
 
     @DubboReference(version = "1.0.0", timeout = 3000, retries = 0,
-            cluster = "failfast", check = false)
+            cluster = "failfast", check = false,
+            methods = {
+                    // 图片字节（上限 5MB）经 Dubbo+Hessian2 传输，单独放宽到 10s；写操作不重试
+                    @Method(name = "uploadProductImage", timeout = 10000, retries = 0),
+                    // 预签名只在 product 侧本地计算，读语义允许一次重试
+                    @Method(name = "presignProductImage", timeout = 5000, retries = 1)
+            })
     private ProductApi productApi;
 
     private final CurrentUserResolver currentUserResolver;

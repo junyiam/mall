@@ -25,7 +25,7 @@ class AuditLogAspectTest {
     @Test
     void resolveSpelBizIdFromNamedArgument() {
         AdminCreateProductRequest request = new AdminCreateProductRequest(
-                "测试手机", 1L, 1L, List.of());
+                "测试手机", 1L, 1L, List.of(), null);
         ProceedingJoinPoint pjp = mockJoinPoint(
                 new String[]{"request"}, new Object[]{request});
 

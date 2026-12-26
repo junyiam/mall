@@ -42,7 +42,6 @@ public class ProductImageAppService {
     public UploadProductImageResponse upload(UploadProductImageRequest request) {
         // 1. 大小校验
         long maxBytes = rustFSProperties.getMaxImageBytes();
-        ;
         if (request.bytes().length > maxBytes) {
             log.warn("product image too large, size={}, max={}",
                     request.bytes().length, maxBytes);
@@ -78,18 +77,19 @@ public class ProductImageAppService {
             throw new BizException(ProductErrorCode.PRODUCT_IMAGE_INVALID);
         }
 
-        String uploadUrl = imageStorage.presignUpload(
+        ProductImageStorage.PresignedImage presigned = imageStorage.presignUpload(
                 request.productId(), request.skuId(),
                 request.contentType(), request.extension());
-        String objectKey = extractObjectKey(uploadUrl);
 
-        log.info("presign upload url generated, productId={}, skuId={}",
-                request.productId(), request.skuId());
+        log.info("presign upload url generated, productId={}, skuId={}, objectKey={}",
+                request.productId(), request.skuId(), presigned.objectKey());
 
+        // objectKey/publicUrl 由存储层在构建时直接给出，不能从预签名 URL 反解
+        // （其 host 是 S3 endpoint 且带 X-Amz 签名查询串）
         return new PresignUploadResponse(
-                uploadUrl,
-                rustFSProperties.getPublicDomain() + "/" + objectKey,
-                objectKey
+                presigned.uploadUrl(),
+                presigned.publicUrl(),
+                presigned.objectKey()
         );
     }
 

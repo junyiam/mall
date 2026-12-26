@@ -105,8 +105,8 @@ public class ProductUpdateAppService {
             brandName = brand.brandName();
         }
 
-        // ④ 基础信息更新：null 字段由领域层跳过
-        product.updateBasicInfo(cmd.productName(), brandName);
+        // ④ 基础信息更新：null 字段由领域层跳过（mainImage 为 null 时保留原图）
+        product.updateBasicInfo(cmd.productName(), brandName, cmd.mainImage());
 
         // ⑤ SKU 全量替换：已有 ID 必须保留，避免切断库存关联；未传 ID 的视为新增 SKU
         List<NewSkuStock> newSkuStocks = new ArrayList<>();

@@ -4,7 +4,7 @@
 <mapper namespace="com.juny.mall.product.infrastructure.persistence.mapper.ProductQueryMapper">
 
     <select id="selectPage" resultType="com.juny.mall.product.infrastructure.persistence.po.ProductPO">
-        SELECT id, product_no, product_name, category_id, category_path,
+        SELECT id, product_no, product_name, main_image, category_id, category_path,
         brand_name, status, sort_weight, created_at, updated_at
         FROM t_product
         WHERE deleted = 0

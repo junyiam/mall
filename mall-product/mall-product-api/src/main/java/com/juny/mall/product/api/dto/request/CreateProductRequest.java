@@ -26,6 +26,9 @@ public record CreateProductRequest(
         @NotEmpty(message = "SKU列表不能为空")
         @Size(max = 200)
         @Valid
-        List<SkuDTO> skus
+        List<SkuDTO> skus,
+
+        @Size(max = 512, message = "商品主图URL不能超过512字符")
+        String mainImage
 ) implements Serializable {
 }

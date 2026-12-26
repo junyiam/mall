@@ -77,11 +77,13 @@ public class Product {
     public static Product reconstitute(ProductId id, String productNo, String productName,
                                        Long categoryId, CategoryPath categoryPath,
                                        String brandName, ProductStatus status, List<Sku> skus,
-                                       LocalDateTime createdAt, LocalDateTime updatedAt) {
+                                       LocalDateTime createdAt, LocalDateTime updatedAt,
+                                       String mainImage) {
         Product p = new Product();
         p.id = id;
         p.productNo = productNo;
         p.productName = productName;
+        p.mainImage = mainImage;
         p.categoryId = categoryId;
         p.categoryPath = categoryPath;
         p.brandName = brandName;
@@ -118,13 +120,14 @@ public class Product {
      * 更新基础信息。null 字段表示不修改。
      * 在售商品允许修改名称和品牌，但品牌名称快照会被覆盖。
      */
-    public void updateBasicInfo(String productName, String brandName) {
+    public void updateBasicInfo(String productName, String brandName, String mainImage) {
         if (productName != null) {
             if (productName.isBlank()) {
                 throw new ProductDomainException("商品名称不能为空");
             }
             this.productName = productName;
         }
+        // null 表示不修改主图；前端清空主图时传空字符串，按显式置空处理
         if (mainImage != null) {
             this.mainImage = mainImage;
         }

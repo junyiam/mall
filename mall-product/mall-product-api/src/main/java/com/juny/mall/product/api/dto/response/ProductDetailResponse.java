@@ -18,6 +18,7 @@ public record ProductDetailResponse(
         String status,
         List<SkuDetailResponse> skus,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String mainImage
 ) implements Serializable {
 }

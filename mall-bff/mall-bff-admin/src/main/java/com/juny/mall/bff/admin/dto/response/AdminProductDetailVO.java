@@ -22,5 +22,6 @@ public record AdminProductDetailVO(
         String status,
         List<AdminSkuVO> skus,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String mainImage
 ) {}

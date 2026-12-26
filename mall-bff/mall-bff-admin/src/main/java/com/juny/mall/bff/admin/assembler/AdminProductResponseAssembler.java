@@ -26,7 +26,8 @@ public class AdminProductResponseAssembler {
                 response.productId(), response.productName(),
                 response.categoryId(), response.categoryPath(),
                 response.brandName(), response.status(),
-                skus, response.createdAt(), response.updatedAt()
+                skus, response.createdAt(), response.updatedAt(),
+                response.mainImage()
         );
     }
 

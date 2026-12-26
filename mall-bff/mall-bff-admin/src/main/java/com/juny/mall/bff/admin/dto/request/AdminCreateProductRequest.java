@@ -24,5 +24,8 @@ public record AdminCreateProductRequest(
         @NotEmpty(message = "SKU列表不能为空")
         @Size(max = 200, message = "单次最多创建200个SKU")
         @Valid
-        List<AdminSkuRequest> skus
+        List<AdminSkuRequest> skus,
+
+        @Size(max = 512, message = "商品主图URL不能超过512字符")
+        String mainImage
 ) {}

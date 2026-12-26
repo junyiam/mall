@@ -9,6 +9,12 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  servlet:
+    multipart:
+      # 与 mall-product 的 mall.storage.rustfs.max-image-bytes(5242880=5MB) 对齐；
+      # 不配置时 Spring Boot 默认单文件仅 1MB，会导致 1~5MB 的商品图片在 BFF 被拒
+      max-file-size: 5MB
+      max-request-size: 10MB
   data:
     redis:
       host: ${REDIS_HOST:localhost}

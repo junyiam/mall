@@ -6,12 +6,12 @@ import com.juny.mall.bff.admin.client.ProductApiClient;
 import com.juny.mall.bff.admin.dto.request.AdminPresignImageRequest;
 import com.juny.mall.bff.admin.dto.response.AdminImageUploadVO;
 import com.juny.mall.comm.api.ApiResponse;
+import com.juny.mall.comm.api.CommonErrorCode;
 import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.product.api.dto.request.PresignUploadRequest;
 import com.juny.mall.product.api.dto.request.UploadProductImageRequest;
 import com.juny.mall.product.api.dto.response.PresignUploadResponse;
 import com.juny.mall.product.api.dto.response.UploadProductImageResponse;
-import com.juny.mall.product.api.enums.ProductErrorCode;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,7 +57,8 @@ public class AdminProductImageController {
             @RequestParam(value = "productId", required = false) Long productId,
             @RequestParam(value = "skuId", required = false) Long skuId) {
         if (file.isEmpty()) {
-            throw new BizException(ProductErrorCode.PRODUCT_IMAGE_INVALID);
+            // 请求侧问题在 BFF 本地直接按通用参数错误返回，不跨中心引用 product 错误码
+            throw new BizException(CommonErrorCode.PARAM_INVALID);
         }
         try {
             byte[] bytes = file.getBytes();
@@ -72,7 +73,7 @@ public class AdminProductImageController {
                     resp.imageUrl(), resp.objectKey(), null));
         } catch (IOException e) {
             log.error("read multipart file failed", e);
-            throw new BizException(ProductErrorCode.PRODUCT_IMAGE_INVALID);
+            throw new BizException(CommonErrorCode.PARAM_INVALID);
         }
     }
 

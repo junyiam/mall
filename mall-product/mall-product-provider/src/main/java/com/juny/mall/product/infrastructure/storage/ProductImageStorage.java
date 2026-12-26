@@ -77,14 +77,24 @@ public class ProductImageStorage {
     }
 
     /**
+     * 预签名上传结果。
+     *
+     * @param objectKey  对象键，构建时即确定；直接返回，避免从带 {@code ?X-Amz-...}
+     *                   查询串且 host 为 S3 endpoint 的预签名 URL 反解（容易把签名参数
+     *                   或 endpoint/CDN 域名差异带入 objectKey）
+     * @param uploadUrl  预签名 PUT URL，前端直传 RustFS
+     * @param publicUrl  上传完成后落库/回显的公开访问 URL
+     */
+    public record PresignedImage(String objectKey, String uploadUrl, String publicUrl) {
+    }
+
+    /**
      * 生成预签名上传 URL：前端拿到后用 PUT 上传。
      * 预签名 URL 的有效期见 {@link RustFSProperties#getPresignMinutes()}。
      * 前端上传时的 Content-Type 必须与预签名时一致，否则 RustFS 拒绝。
-     *
-     * @return 预签名 URL
      */
-    public String presignUpload(Long productId, Long skuId,
-                                String contentType, String extension) {
+    public PresignedImage presignUpload(Long productId, Long skuId,
+                                        String contentType, String extension) {
         String objectKey = buildObjectKey(productId, skuId, extension);
         PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
                 .signatureDuration(Duration.ofMinutes(props.getPresignMinutes()))
@@ -94,8 +104,9 @@ public class ProductImageStorage {
                         .contentType(contentType)
                         .build())
                 .build();
-        return s3Presigner.presignPutObject(presignRequest)
+        String uploadUrl = s3Presigner.presignPutObject(presignRequest)
                 .url().toString();
+        return new PresignedImage(objectKey, uploadUrl, publicUrl(objectKey));
     }
 
     /**

@@ -24,7 +24,7 @@ class ProductIdSerializationTest {
         AdminSkuVO sku = new AdminSkuVO(SKU_ID, "标准版", null, null, null, null, "DRAFT");
         AdminProductDetailVO product = new AdminProductDetailVO(
                 PRODUCT_ID, "测试商品", 111L, "1/11/111", "Apple",
-                "DRAFT", List.of(sku), null, null);
+                "DRAFT", List.of(sku), null, null, null);
 
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(product));
 

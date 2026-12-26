@@ -28,13 +28,13 @@ public enum ProductErrorCode implements ErrorCode {
     BRAND_NOT_FOUND     ("202012", 404, "所选商品品牌不存在", LogLevel.WARN, false),
     PRODUCT_NOT_ON_SHELF ("202013", 409, "商品尚未上架，无法下架", LogLevel.WARN, false),
     SKU_ID_REQUIRED("202014", 409, "SKU信息已变更，请刷新商品详情后重试", LogLevel.WARN, false),
+    PRODUCT_IMAGE_INVALID("202015", 400, "商品图片格式不合法", LogLevel.WARN, false),
 
     // ===== 系统错误（3xxxxx） =====
     PRODUCT_DB_ERROR("302001", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
     PRODUCT_CACHE_ERROR("302002", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
     PRODUCT_ID_GENERATE_FAILED("302003", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
     PRODUCT_IMAGE_UPLOAD_FAILED  ("302004", 500, "商品图片上传失败",     LogLevel.ERROR, true),
-    PRODUCT_IMAGE_INVALID        ("302005", 400, "商品图片格式不合法",   LogLevel.WARN,  false),
 
     // ===== 第三方/下游错误（4xxxxx） =====
     INVENTORY_SERVICE_TIMEOUT("402001", 504, "调库存中心超时", LogLevel.ERROR, true),

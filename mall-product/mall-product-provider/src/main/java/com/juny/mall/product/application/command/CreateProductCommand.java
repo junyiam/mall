@@ -13,7 +13,8 @@ public record CreateProductCommand(
         String productName,
         Long categoryId,
         Long brandId,
-        List<SkuDTO> skus
+        List<SkuDTO> skus,
+        String mainImage
 ) {
     public CreateProductCommand {
         if (skus == null) {

@@ -30,6 +30,9 @@ public record UpdateProductRequest(
 
         @Size(max = 200, message = "单次最多更新200个SKU")
         @Valid
-        List<SkuDTO> skus
+        List<SkuDTO> skus,
+
+        @Size(max = 512, message = "商品主图URL不能超过512字符")
+        String mainImage
 ) implements Serializable {
 }

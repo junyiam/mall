@@ -10,7 +10,7 @@ import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
 import com.juny.mall.product.application.command.UpdateProductCommand;
 import com.juny.mall.product.application.port.BrandPort;
-import com.juny.mall.product.application.port.CategoryPort;
+import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
@@ -73,7 +73,7 @@ import java.util.stream.Collectors;
 public class ProductUpdateAppService {
 
     private final ProductRepository productRepository;
-    private final CategoryPort categoryPort;
+    private final CategoryQueryPort categoryQueryPort;
     private final BrandPort brandPort;
     private final ProductCacheRepository cacheRepository;
     private final ProductEventPublisher eventPublisher;
@@ -88,7 +88,7 @@ public class ProductUpdateAppService {
 
         // ② 类目变更：非 null 时校验类目存在，领域层拒绝在售商品改类目
         if (cmd.categoryId() != null) {
-            CategoryDTO category = categoryPort.getById(cmd.categoryId());
+            CategoryDTO category = categoryQueryPort.getById(cmd.categoryId());
             if (category == null) {
                 throw new BizException(ProductErrorCode.CATEGORY_NOT_FOUND);
             }

@@ -11,7 +11,7 @@ import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
 import com.juny.mall.product.application.command.CreateProductCommand;
 import com.juny.mall.product.application.port.BrandPort;
-import com.juny.mall.product.application.port.CategoryPort;
+import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
@@ -44,7 +44,7 @@ import java.util.List;
 public class ProductCreateAppService {
 
     private final ProductRepository productRepository;
-    private final CategoryPort categoryPort;
+    private final CategoryQueryPort categoryQueryPort;
     private final BrandPort brandPort;
     private final ProductCacheRepository cacheRepository;
     private final ProductEventPublisher eventPublisher;
@@ -55,7 +55,7 @@ public class ProductCreateAppService {
     @Transactional(rollbackFor = Exception.class)
     public ProductDetailResponse createProduct(CreateProductCommand cmd) {
         // 1. 检验校验类目是否存在（本地 Caffeine 缓存 + DB 查询，非 Dubbo 调用）
-        CategoryDTO category = categoryPort.getById(cmd.categoryId());
+        CategoryDTO category = categoryQueryPort.getById(cmd.categoryId());
         if (category == null) {
             throw new BizException(ProductErrorCode.CATEGORY_NOT_FOUND);
         }

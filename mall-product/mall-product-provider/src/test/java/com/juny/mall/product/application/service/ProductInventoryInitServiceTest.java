@@ -7,7 +7,7 @@ import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.command.CreateProductCommand;
 import com.juny.mall.product.application.command.UpdateProductCommand;
 import com.juny.mall.product.application.port.BrandPort;
-import com.juny.mall.product.application.port.CategoryPort;
+import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
@@ -47,7 +47,8 @@ import static org.mockito.Mockito.when;
 class ProductInventoryInitServiceTest {
 
     @Mock ProductRepository productRepository;
-    @Mock CategoryPort categoryPort;
+    @Mock
+    CategoryQueryPort categoryQueryPort;
     @Mock BrandPort brandPort;
     @Mock ProductCacheRepository cacheRepository;
     @Mock ProductEventPublisher eventPublisher;
@@ -60,7 +61,7 @@ class ProductInventoryInitServiceTest {
 
     @Test
     void create_should_initialize_inventory_with_requested_stock() {
-        when(categoryPort.getById(1L)).thenReturn(new CategoryDTO(1L, "1", "分类"));
+        when(categoryQueryPort.getById(1L)).thenReturn(new CategoryDTO(1L, "1", "分类"));
         when(noGen.nextProductNo()).thenReturn("P20261218000001");
         when(idGen.nextId()).thenReturn(11L, 1L);
 

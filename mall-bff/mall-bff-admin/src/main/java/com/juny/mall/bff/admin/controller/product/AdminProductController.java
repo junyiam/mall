@@ -1,4 +1,4 @@
-package com.juny.mall.bff.admin.controller;
+package com.juny.mall.bff.admin.controller.product;
 
 
 import com.juny.mall.bff.admin.audit.AuditLog;

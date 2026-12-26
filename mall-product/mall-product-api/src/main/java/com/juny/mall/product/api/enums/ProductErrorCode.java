@@ -33,6 +33,8 @@ public enum ProductErrorCode implements ErrorCode {
     PRODUCT_DB_ERROR("302001", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
     PRODUCT_CACHE_ERROR("302002", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
     PRODUCT_ID_GENERATE_FAILED("302003", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
+    PRODUCT_IMAGE_UPLOAD_FAILED  ("302004", 500, "商品图片上传失败",     LogLevel.ERROR, true),
+    PRODUCT_IMAGE_INVALID        ("302005", 400, "商品图片格式不合法",   LogLevel.WARN,  false),
 
     // ===== 第三方/下游错误（4xxxxx） =====
     INVENTORY_SERVICE_TIMEOUT("402001", 504, "调库存中心超时", LogLevel.ERROR, true),

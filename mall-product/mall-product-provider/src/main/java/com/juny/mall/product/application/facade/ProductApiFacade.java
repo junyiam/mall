@@ -51,6 +51,7 @@ public class ProductApiFacade implements ProductApi {
     private final ProductQueryAppService queryAppService;
     private final ProductPublishAppService publishAppService;
     private final ProductAdminSkuAppService adminSkuService;
+    private final ProductImageAppService imageService;
     private final ProductApiConverter apiConverter;
     private final Validator validator;
 
@@ -170,5 +171,19 @@ public class ProductApiFacade implements ProductApi {
         requireRequest(request, "batchUpdatePrice");
         return execute("batchUpdatePrice", request.productId(),
                 () -> adminSkuService.batchUpdatePrice(request));
+    }
+
+    @Override
+    public UploadProductImageResponse uploadProductImage(UploadProductImageRequest request) {
+        requireRequest(request, "uploadProductImage");
+        return execute("uploadProductImage", request.productId(),
+                () -> imageService.upload(request));
+    }
+
+    @Override
+    public PresignUploadResponse presignProductImage(PresignUploadRequest request) {
+        requireRequest(request, "presignProductImage");
+        return execute("presignProductImage", request.productId(),
+                () -> imageService.presign(request));
     }
 }

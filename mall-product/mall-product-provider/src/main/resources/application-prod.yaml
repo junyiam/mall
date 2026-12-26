@@ -100,6 +100,15 @@ mall:
     product-ttl-minutes: 30
     category-ttl-minutes: 10
     brand-ttl-minutes: 30
+  storage:
+    rustfs:
+      endpoint: ${RUSTFS_ENDPOINT:http://mall-rustfs:9000}
+      access-key: ${RUSTFS_ACCESS_KEY}
+      secret-key: ${RUSTFS_SECRET_KEY}
+      bucket: mall-product-images
+      public-domain: ${CDN_DOMAIN:http://localhost:9000/mall-product-images}
+      presign-minutes: 15
+      max-image-bytes: 5242880
 
 # ==================== 可观测性 ====================
 management:

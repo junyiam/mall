@@ -136,6 +136,12 @@
             <artifactId>commons-pool2</artifactId>
         </dependency>
 
+        <!-- ==================== RustFS 图片存储 ==================== -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+        </dependency>
+
         <!-- ==================== MapStruct ==================== -->
         <dependency>
             <groupId>org.mapstruct</groupId>

@@ -23,7 +23,10 @@ public class Product {
     private ProductId id;
     private String productNo;
     private String productName;
-    /** 叶子类目 ID，落库 t_product.category_id（NOT NULL） */
+    private String mainImage;
+    /**
+     * 叶子类目 ID，落库 t_product.category_id（NOT NULL）
+     */
     private Long categoryId;
     private CategoryPath categoryPath;
     private String brandName;
@@ -32,14 +35,15 @@ public class Product {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    private Product() {}
+    private Product() {
+    }
 
     /**
      * 创建商品，初始状态 DRAFT。
      * productId 和 productNo 由调用方生成后传入，聚合根不依赖 ID 生成器。
      */
     public static Product create(String productName, Long categoryId, CategoryPath categoryPath,
-                                 String brandName, List<Sku> skus, String productNo) {
+                                 String brandName, List<Sku> skus, String productNo, String mainImage) {
         if (productName == null || productName.isBlank()) {
             throw new ProductDomainException("商品名称不能为空");
         }
@@ -55,6 +59,7 @@ public class Product {
         Product p = new Product();
         p.productNo = productNo;
         p.productName = productName;
+        p.mainImage = mainImage;
         p.categoryId = categoryId;
         p.categoryPath = categoryPath;
         p.brandName = brandName;
@@ -119,6 +124,9 @@ public class Product {
                 throw new ProductDomainException("商品名称不能为空");
             }
             this.productName = productName;
+        }
+        if (mainImage != null) {
+            this.mainImage = mainImage;
         }
         if (brandName != null) {
             this.brandName = brandName;
@@ -206,23 +214,47 @@ public class Product {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public ProductId getId() {return id;}
+    public ProductId getId() {
+        return id;
+    }
 
-    public String getProductNo() {return productNo;}
+    public String getProductNo() {
+        return productNo;
+    }
 
-    public String getProductName() {return productName;}
+    public String getProductName() {
+        return productName;
+    }
 
-    public Long getCategoryId() {return categoryId;}
+    public String getMainImage() {
+        return mainImage;
+    }
 
-    public CategoryPath getCategoryPath() {return categoryPath;}
+    public Long getCategoryId() {
+        return categoryId;
+    }
 
-    public String getBrandName() {return brandName;}
+    public CategoryPath getCategoryPath() {
+        return categoryPath;
+    }
 
-    public ProductStatus getStatus() {return status;}
+    public String getBrandName() {
+        return brandName;
+    }
 
-    public List<Sku> getSkus() {return List.copyOf(skus);}
+    public ProductStatus getStatus() {
+        return status;
+    }
 
-    public LocalDateTime getCreatedAt() {return createdAt;}
+    public List<Sku> getSkus() {
+        return List.copyOf(skus);
+    }
 
-    public LocalDateTime getUpdatedAt() {return updatedAt;}
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
 }

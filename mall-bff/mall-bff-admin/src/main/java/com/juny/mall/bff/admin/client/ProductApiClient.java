@@ -9,10 +9,7 @@ import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.comm.exception.SystemException;
 import com.juny.mall.product.api.ProductApi;
 import com.juny.mall.product.api.dto.request.*;
-import com.juny.mall.product.api.dto.response.BatchUpdatePriceResponse;
-import com.juny.mall.product.api.dto.response.ListAdminSkusResponse;
-import com.juny.mall.product.api.dto.response.ProductDetailResponse;
-import com.juny.mall.product.api.dto.response.ProductPageResponse;
+import com.juny.mall.product.api.dto.response.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -124,6 +121,18 @@ public class ProductApiClient {
         return invokeWithContext("batchUpdatePrice",
                 () -> productApi.batchUpdatePrice(
                         new BatchUpdatePriceRequest(productId, items)));
+    }
+
+    public UploadProductImageResponse uploadProductImage(
+            UploadProductImageRequest request) {
+        return invokeWithContext("uploadProductImage",
+                () -> productApi.uploadProductImage(request));
+    }
+
+    public PresignUploadResponse presignProductImage(
+            PresignUploadRequest request) {
+        return invokeWithContext("presignProductImage",
+                () -> productApi.presignProductImage(request));
     }
 
     /**

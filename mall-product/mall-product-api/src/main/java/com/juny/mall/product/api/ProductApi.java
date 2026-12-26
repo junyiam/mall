@@ -35,4 +35,17 @@ public interface ProductApi {
     ListAdminSkusResponse listAdminSkus(ListAdminSkusRequest request);
 
     BatchUpdatePriceResponse batchUpdatePrice(BatchUpdatePriceRequest request);
+
+    /**
+     * 上传商品图片（后端中转）。
+     * 校验格式/魔数后存入 RustFS，返回公开 URL。
+     * 返回的 URL 填入 CreateProductRequest.mainImage 或 SkuDTO.skuImage。
+     */
+    UploadProductImageResponse uploadProductImage(UploadProductImageRequest request);
+
+    /**
+     * 生成预签名上传 URL（前端直传）。
+     * 前端拿到 URL 后用 PUT 上传，图片流量不经过应用服务器。
+     */
+    PresignUploadResponse presignProductImage(PresignUploadRequest request);
 }

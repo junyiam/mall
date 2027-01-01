@@ -36,5 +36,8 @@ public record SkuDTO(
         Integer stock,
 
         @Size(max = 20, message = "规格属性不能超过20项")
-        Map<String, String> attributes
+        Map<String, String> attributes,
+
+        @Size(max = 50, message = "规格组合不能超过50项")
+        Map<Long, String> specValues
 ) implements Serializable {}

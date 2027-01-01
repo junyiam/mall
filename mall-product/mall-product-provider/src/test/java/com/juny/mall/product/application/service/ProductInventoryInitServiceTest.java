@@ -7,6 +7,7 @@ import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.command.CreateProductCommand;
 import com.juny.mall.product.application.command.UpdateProductCommand;
 import com.juny.mall.product.application.port.CategoryQueryPort;
+import com.juny.mall.product.application.port.generate.ProductNoPort;
 import com.juny.mall.product.application.port.query.BrandQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
@@ -18,7 +19,6 @@ import com.juny.mall.product.domain.model.valueobject.Money;
 import com.juny.mall.product.domain.model.valueobject.ProductId;
 import com.juny.mall.product.domain.repository.ProductRepository;
 import com.juny.mall.product.infrastructure.cache.ProductCacheRepository;
-import com.juny.mall.product.infrastructure.id.ProductNoGenerator;
 import com.juny.mall.product.infrastructure.id.SnowflakeIdGenerator;
 import com.juny.mall.product.infrastructure.rpc.client.InventoryApiClient;
 import org.junit.jupiter.api.Test;
@@ -53,7 +53,7 @@ class ProductInventoryInitServiceTest {
     @Mock ProductCacheRepository cacheRepository;
     @Mock ProductEventPublisher eventPublisher;
     @Mock SnowflakeIdGenerator idGen;
-    @Mock ProductNoGenerator noGen;
+    @Mock ProductNoPort noGen;
     @Mock InventoryApiClient inventoryApiClient;
 
     @InjectMocks ProductCreateAppService createService;

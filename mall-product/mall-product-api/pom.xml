@@ -15,7 +15,7 @@
     <artifactId>mall-product-api</artifactId>
     <packaging>jar</packaging>
     <name>mall-product-api</name>
-    <description>商品服务 Dubbo 契约：接口、DTO、枚举</description>
+    <description>商品中心 Dubbo 契约：接口、DTO、枚举</description>
 
     <!-- 版本号统一由根 pom dependencyManagement 管理，本模块不声明任何 <version> -->
 

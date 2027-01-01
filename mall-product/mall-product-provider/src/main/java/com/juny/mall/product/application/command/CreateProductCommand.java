@@ -4,6 +4,7 @@ package com.juny.mall.product.application.command;
 import com.juny.mall.product.api.dto.comm.SkuDTO;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  *
@@ -14,11 +15,15 @@ public record CreateProductCommand(
         Long categoryId,
         Long brandId,
         List<SkuDTO> skus,
-        String mainImage
+        String mainImage,
+        Map<Long, String> attrs
 ) {
     public CreateProductCommand {
         if (skus == null) {
             skus = List.of();
+        }
+        if (attrs == null) {
+            attrs = Map.of();
         }
     }
 }

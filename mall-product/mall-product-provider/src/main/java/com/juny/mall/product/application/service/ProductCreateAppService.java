@@ -3,6 +3,7 @@ package com.juny.mall.product.application.service;
 
 import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.comm.exception.SystemException;
+import com.juny.mall.comm.id.SnowflakeIdGenerator;
 import com.juny.mall.product.api.dto.comm.BrandDTO;
 import com.juny.mall.product.api.dto.comm.CategoryDTO;
 import com.juny.mall.product.api.dto.comm.SkuDTO;
@@ -10,32 +11,44 @@ import com.juny.mall.product.api.dto.response.ProductDetailResponse;
 import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
 import com.juny.mall.product.application.command.CreateProductCommand;
+import com.juny.mall.product.application.port.ProductCachePort;
+import com.juny.mall.product.application.port.command.InventoryCommandPort;
+import com.juny.mall.product.application.port.generate.ProductNoPort;
 import com.juny.mall.product.application.port.query.BrandQueryPort;
 import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.ProductEventPublisher;
+import com.juny.mall.product.application.support.AfterCommitExecutor;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
-import com.juny.mall.product.domain.model.valueobject.CategoryPath;
-import com.juny.mall.product.domain.model.valueobject.Money;
-import com.juny.mall.product.domain.model.valueobject.ProductId;
+import com.juny.mall.product.domain.model.aggregate.SpecTemplate;
+import com.juny.mall.product.domain.model.valueobject.*;
 import com.juny.mall.product.domain.repository.ProductRepository;
-import com.juny.mall.product.infrastructure.cache.ProductCacheRepository;
-import com.juny.mall.product.infrastructure.id.ProductNoGenerator;
-import com.juny.mall.product.infrastructure.id.SnowflakeIdGenerator;
-import com.juny.mall.product.infrastructure.rpc.client.InventoryApiClient;
+import com.juny.mall.product.domain.repository.SpecTemplateRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
- *
+ * 商品创建用例。
+ * <p><b>校验链</b>：类目存在性 → 品牌存在性 → 加载 SpecTemplate 聚合根（跨聚合只读）→
+ * SPU 参数校验 → 单 SKU 规格校验（齐全/合法/非规格参数）→ 构建 SKU → 构建聚合根
+ * （{@code Product.create} 内部 {@code assertSkuSpecsUnique} 校验组合唯一性）→ 落库。
+ * <p><b>依赖倒置</b>：
+ * <ul>
+ *   <li>跨聚合加载聚合根：注入 {@link SpecTemplateRepository}，只调既有
+ *       {@code findByCategoryId} 只读方法，不新增专属查询、不调写方法</li>
+ *   <li>下游写：{@link InventoryCommandPort}（port/command）</li>
+ *   <li>缓存失效：{@link ProductCachePort}（port/cache）</li>
+ *   <li>事件发布：{@link ProductEventPublisher}（port/event）</li>
+ *   <li>业务编码生成：{@link ProductNoPort}（port/generate）</li>
+ * </ul>
+ * <p><b>afterCommit</b>：库存初始化 + 缓存失效 + 事件发布统一经
+ * {@link AfterCommitExecutor}——事务回滚时不执行。
+ * <p>
  * Created by jun.Y on 2026/12/11
  */
 @Slf4j
@@ -44,13 +57,15 @@ import java.util.List;
 public class ProductCreateAppService {
 
     private final ProductRepository productRepository;
-    private final CategoryQueryPort categoryQueryPort;
-    private final BrandQueryPort brandQueryPort;
-    private final ProductCacheRepository cacheRepository;
-    private final ProductEventPublisher eventPublisher;
-    private final SnowflakeIdGenerator idGen;
-    private final ProductNoGenerator noGen;
-    private final InventoryApiClient inventoryApiClient;
+    private final SpecTemplateRepository specTemplateRepository; // 跨聚合加载
+    private final CategoryQueryPort categoryQueryPort;  // 本地字典（port/local）
+    private final BrandQueryPort brandQueryPort;    // 本地字典（port/local）
+    private final ProductCachePort cachePort;   // port/cache
+    private final ProductEventPublisher eventPublisher; // port/event
+    private final ProductNoPort noPort; //port/generate
+    private final InventoryCommandPort inventoryCommandPort; // port/command
+    private final SnowflakeIdGenerator idGen;   // mall-comm 雪花
+    private final AfterCommitExecutor afterCommit;  //application/support
 
     @Transactional(rollbackFor = Exception.class)
     public ProductDetailResponse createProduct(CreateProductCommand cmd) {
@@ -70,35 +85,69 @@ public class ProductCreateAppService {
             brandName = brand.brandName();
         }
 
-        // 3. 生成商品编码， 用于 SKU 编码前缀
-        String productNo = noGen.nextProductNo();
+        // 3. 跨聚合加载 SpecTemplate 聚合根
+        SpecTemplate template = specTemplateRepository
+                .findByCategoryId(CategoryId.of(cmd.categoryId()))
+                .orElseThrow(() -> new BizException(ProductErrorCode.SPEC_GROUP_NOT_FOUND));
 
-        // 4. 构建 SKU 实体，每个 SKU 分配独立的雪花 ID，skuCode = {productNo}-{skuId 后6位}
+        // 4. 模板检验：SPU attrs（必填/类型/非声明参数）
+        Map<SpecParamId, String> attrs = toSpecParamIdMap(cmd.attrs());
+        template.validateAttrs(attrs);
+
+        // 5. 模板校验：每个 SKU 的 specValues（齐全/合法/非规格参数）
+        // 组合唯一性由 Product.create 内部 assertSkuSpecsUnique 校验
+        for (SkuDTO s : cmd.skus()) {
+            template.validateSkuSpecs(toSpecParamIdMap(s.specValues()));
+        }
+
+        // 6. 生成商品编码， 用于 SKU 编码前缀
+        String productNo = noPort.nextProductNo();
+
+        // 7. 构建 SKU 实体，每个 SKU 分配独立的雪花 ID，skuCode = {productNo}-{skuId 后6位}
         List<Sku> skus = buildSkus(cmd.skus(), productNo);
 
-        // 5. 构建聚合根，初始状态 DRAFT, product_no 本地生成
-        Product product = Product.create(cmd.productName(),
+        // 8. 构建聚合根，初始状态 DRAFT, product_no 本地生成
+        Product product = Product.create(
+                cmd.productName(),
                 cmd.categoryId(),
                 CategoryPath.of(category.categoryPath()),
                 brandName,
+                cmd.mainImage(),
+                attrs,
                 skus,
-                productNo,
-                cmd.mainImage()
-        );
+                productNo);
         product.assignId(new ProductId(idGen.nextId()));
 
-        // 6. 落库：product_no 唯一索引冲突时重新生成编码并重试一次
-        product = persistWithRetry(product, cmd.skus());
+        // 9. 落库：product_no 唯一索引冲突时重新生成编码并重试一次
+        Product persistedProduct = persistWithRetry(product, cmd.skus(), attrs);
 
-        // 7. 注册库存初始化回调（事务提交后执行）
-        registerInventoryInitAfterCommit(product, cmd.skus());
+        // 10.afterCommit：库存初始化 + 缓存失效 + 事件发布
+        afterCommit.execute(() -> {
+            initInventory(persistedProduct, cmd.skus());
+            cachePort.evict(persistedProduct.getId().value());
+            eventPublisher.publishProductCreated(product.getId().value());
+        });
 
-        // 8. 缓存失效与事件发布（事务提交后由监听器执行）
-        cacheRepository.evict(product.getId().value());
-        eventPublisher.publishProductCreated(product.getId().value());
-
-        // 9. 返回契约响应
+        // 11. 返回契约响应
         return ProductAssembler.INSTANCE.toDetailResponse(product);
+    }
+
+    // ==================== 私有辅助 ====================
+
+    /**
+     * DTO 层 {@code Map<Long, String>} → 领域 {@code Map<SpecParamId, String>}。
+     * <p>null/空归一为空 map——与 {@code SpecTemplate.validateAttrs}/{@code validateSkuSpecs}
+     * 对空 map 的处理一致。
+     */
+    private Map<SpecParamId, String> toSpecParamIdMap(Map<Long, String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Map.of();
+        }
+        Map<SpecParamId, String> result = new LinkedHashMap<>(raw.size());
+        for (Map.Entry<Long, String> e : raw.entrySet()) {
+            result.put(SpecParamId.of(e.getKey()), e.getValue());
+        }
+        return result;
     }
 
     /**
@@ -111,41 +160,52 @@ public class ProductCreateAppService {
             String skuCode = generateSkuCode(productNo, skuId);
             Money marketPrice = s.marketPrice() == null
                     ? null : Money.of(s.marketPrice());
+            Map<SpecParamId, String> specValues = toSpecParamIdMap(s.specValues());
+
             skus.add(Sku.create(
                     s.skuName(),
                     Money.of(s.price()),
                     marketPrice,
                     s.skuImage(),
                     s.attributes(),
+                    specValues,
                     skuId,
-                    skuCode
-            ));
+                    skuCode));
         }
         return skus;
     }
 
     /**
      * 持久化商品，product_no 冲突时重试一次。
-     * 重试时重新生成 productNo 和所有 SKU（skuId 和 skuCode 都换新）。
+     * <p>重试时 SKU 全量重建（新 skuId、新 skuCode，前缀随新 productNo）——
+     * 与 {@code Product.regenerateProductNo} 保持一致。
      */
-    private Product persistWithRetry(Product product, List<SkuDTO> skuDTOs) {
+    private Product persistWithRetry(Product product, List<SkuDTO> skuDTOs,
+                                     Map<SpecParamId, String> attrs) {
         try {
             productRepository.save(product);
             return product;
         } catch (DuplicateKeyException e) {
-            log.warn("product_no conflict, regenerate and retry once. productNod={}",
+            log.warn("product_no conflict, regenerate and retry once. productNo={}",
                     product.getProductNo());
-            String newProductNo = noGen.nextProductNo();
+            String newProductNo = noPort.nextProductNo();
             product.regenerateProductNo(newProductNo);
 
             // 重新生成 Sku 编码以匹配新的 productNo
             List<Sku> regenerated = buildSkus(skuDTOs, newProductNo);
             Product retryProduct = Product.reconstitute(
-                    product.getId(), newProductNo, product.getProductName(),
-                    product.getCategoryId(), product.getCategoryPath(),
-                    product.getBrandName(), product.getStatus(),
-                    regenerated, product.getCreatedAt(), product.getUpdatedAt(),
-                    product.getMainImage());
+                    product.getId(),
+                    newProductNo,
+                    product.getProductName(),
+                    product.getCategoryId(),
+                    product.getCategoryPath(),
+                    product.getBrandName(),
+                    product.getMainImage(),
+                    attrs,
+                    product.getStatus(),
+                    regenerated,
+                    0,
+                    product.getCreatedAt(), product.getUpdatedAt());
             try {
                 productRepository.save(retryProduct);
                 return retryProduct;
@@ -158,26 +218,6 @@ public class ProductCreateAppService {
     }
 
     /**
-     * 注册库存初始化回调。
-     * 事务提交后执行，事务回滚时不执行。
-     */
-    private void registerInventoryInitAfterCommit(Product product, List<SkuDTO> skusDTOs) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            initInventory(product, skusDTOs);
-                        }
-                    }
-            );
-        } else {
-            // 理论上 @Transactional 方法内一定在事务中，此分支为防御性兜底
-            initInventory(product, skusDTOs);
-        }
-    }
-
-    /**
      * 初始化库存。按 SKU 列表顺序与 SkuDTO 列表配对，取 SkuDTO.stock 作为初始库存。
      * 单个 SKU 初始化失败不影响其他 SKU，也不回滚商品创建；当前仅记录日志。
      */
@@ -185,10 +225,9 @@ public class ProductCreateAppService {
         List<Sku> skus = product.getSkus();
         for (int i = 0; i < skus.size(); i++) {
             Sku sku = skus.get(i);
-            int initialStock = (i < skusDTOs.size() && skusDTOs.get(i).stock() != null)
-                    ? skusDTOs.get(i).stock() : 0;
+            int initialStock = (i < skusDTOs.size() && skusDTOs.get(i).stock() != null) ? skusDTOs.get(i).stock() : 0;
             try {
-                inventoryApiClient.initializeStock(sku.getId(), initialStock, 0L);
+                inventoryCommandPort.initializeStock(sku.getId(), initialStock, 0L);
                 log.info("inventory initialized, productId={}, skuId={}, stock={}",
                         product.getId().value(), sku.getId(), initialStock);
             } catch (Exception e) {

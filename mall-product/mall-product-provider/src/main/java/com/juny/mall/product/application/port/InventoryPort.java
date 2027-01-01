@@ -7,9 +7,7 @@ import com.juny.mall.inventory.api.dto.response.InventorySnapshotResponse;
  *
  * Created by jun.Y on 2026/12/18
  */
-public interface InventoryPort {
-
-    void initializeStock(Long skuId, int initialStock, Long warehouseId);
+public interface InventoryPort extends com.juny.mall.product.application.port.command.InventoryCommandPort {
 
     InventorySnapshotResponse getSnapshot(Long skuId, Long warehouseId);
 }

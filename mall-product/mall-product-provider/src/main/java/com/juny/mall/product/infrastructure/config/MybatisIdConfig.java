@@ -2,7 +2,7 @@ package com.juny.mall.product.infrastructure.config;
 
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
-import com.juny.mall.product.infrastructure.id.SnowflakeIdGenerator;
+import com.juny.mall.comm.id.SnowflakeIdGenerator;
 import org.springframework.context.annotation.Configuration;
 
 /**

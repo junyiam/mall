@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter;
  *
  * Created by jun.Y on 2026/12/11
  */
-// @Configuration
+ @Configuration
 public class JacksonConfig {
 
     //@Bean

@@ -34,20 +34,24 @@ import java.util.*;
 
 /**
  * 商品创建用例。
- * <p><b>校验链</b>：类目存在性 → 品牌存在性 → 加载 SpecTemplate 聚合根（跨聚合只读）→
- * SPU 参数校验 → 单 SKU 规格校验（齐全/合法/非规格参数）→ 构建 SKU → 构建聚合根
- * （{@code Product.create} 内部 {@code assertSkuSpecsUnique} 校验组合唯一性）→ 落库。
- * <p><b>依赖倒置</b>：
+ * <p><b>校验链</b>：类目存在性 → 品牌存在性 → 跨聚合加载 SpecTemplate 聚合根
+ * （{@link SpecTemplateRepository} 既有只读方法，§5.1）→ SPU 参数校验 →
+ * 单 SKU 规格校验 → 构建 SKU → 构建聚合根（{@code Product.create} 内部
+ * {@code assertSkuSpecsUnique} 校验组合唯一性）→ 落库 → afterCommit 副作用。
+ * <p><b>依赖倒置</b>（§4/§5/§14）：
  * <ul>
- *   <li>跨聚合加载聚合根：注入 {@link SpecTemplateRepository}，只调既有
- *       {@code findByCategoryId} 只读方法，不新增专属查询、不调写方法</li>
- *   <li>下游写：{@link InventoryCommandPort}（port/command）</li>
- *   <li>缓存失效：{@link ProductCachePort}（port/cache）</li>
- *   <li>事件发布：{@link ProductEventPublisher}（port/event）</li>
- *   <li>业务编码生成：{@link ProductNoPort}（port/generate）</li>
+ *   <li>聚合持久化 → {@link ProductRepository}</li>
+ *   <li>跨聚合加载聚合根 → {@link SpecTemplateRepository}（只调既有 {@code findByCategoryId}）</li>
+ *   <li>本地字典 → {@link CategoryQueryPort} / {@link BrandQueryPort}（`port/local`）</li>
+ *   <li>下游写 → {@link InventoryCommandPort}（`port/command`）</li>
+ *   <li>缓存失效 → {@link ProductDetailCachePort}（`port/cache`）</li>
+ *   <li>事件发布 → {@link ProductEventPublisher}（`port/event`）</li>
+ *   <li>业务编码 → {@link ProductNoPort}（`port/generate`）</li>
+ *   <li>afterCommit → {@link AfterCommitExecutor}（`application/support`）</li>
  * </ul>
- * <p><b>afterCommit</b>：库存初始化 + 缓存失效 + 事件发布统一经
- * {@link AfterCommitExecutor}——事务回滚时不执行。
+ * <p><b>读侧归类</b>（§5.5）：本类为写路径——不涉及读侧归类。
+ * <p><b>afterCommit 副作用</b>：缓存失效 + 库存初始化 + 事件发布统一经
+ * {@link AfterCommitExecutor}——事务回滚时不执行（§5.4/§10）。
  * <p>
  * Created by jun.Y on 2026/12/11
  */

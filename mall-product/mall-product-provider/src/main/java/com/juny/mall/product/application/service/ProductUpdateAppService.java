@@ -19,7 +19,7 @@ import com.juny.mall.product.domain.model.valueobject.Money;
 import com.juny.mall.product.domain.model.valueobject.ProductId;
 import com.juny.mall.product.domain.repository.ProductRepository;
 import com.juny.mall.product.infrastructure.cache.ProductCacheRepository;
-import com.juny.mall.product.infrastructure.id.SnowflakeIdGenerator;
+import com.juny.mall.comm.id.SnowflakeIdGenerator;
 import com.juny.mall.product.infrastructure.rpc.client.InventoryApiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

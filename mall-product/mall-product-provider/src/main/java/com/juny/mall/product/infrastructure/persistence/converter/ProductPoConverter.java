@@ -57,10 +57,6 @@ public interface ProductPoConverter {
         return po;
     }
 
-    /**
-     * PO -> 领域对象。
-     * 组合主表与明细表，手写实现。
-     */
     default Product toDomain(ProductPO po, List<SkuPO> skuPOs) {
         List<Sku> skus = skuPOs.stream().map(this::toSKuDomain).toList();
         return Product.reconstitute(

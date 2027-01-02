@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- *
+ * 创建商品用例的入参 Command（应用层内部数据载体，record 不可变）。
+ * <p>
  * Created by jun.Y on 2026/12/11
  */
 public record CreateProductCommand(

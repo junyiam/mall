@@ -1,7 +1,7 @@
 package com.juny.mall.product.infrastructure.mq.producer;
 
 
-import com.juny.mall.product.application.port.ProductEventPublisher;
+import com.juny.mall.product.application.port.event.ProductEventPublisher;
 import com.juny.mall.product.infrastructure.mq.message.ProductEventMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

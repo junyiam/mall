@@ -4,6 +4,7 @@ package com.juny.mall.bff.admin.dto.response;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -20,4 +21,4 @@ public record AdminSkuVO(
         String skuImage,
         Map<String, String> attributes,
         String status
-) {}
+) implements Serializable {}

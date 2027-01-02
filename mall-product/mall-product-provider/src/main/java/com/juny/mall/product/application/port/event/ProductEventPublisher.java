@@ -1,4 +1,4 @@
-package com.juny.mall.product.application.port;
+package com.juny.mall.product.application.port.event;
 
 
 /**

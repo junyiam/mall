@@ -12,11 +12,12 @@ import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
 import com.juny.mall.product.application.command.CreateProductCommand;
 import com.juny.mall.product.application.port.ProductCachePort;
+import com.juny.mall.product.application.port.cache.ProductDetailCachePort;
 import com.juny.mall.product.application.port.command.InventoryCommandPort;
 import com.juny.mall.product.application.port.generate.ProductNoPort;
 import com.juny.mall.product.application.port.query.BrandQueryPort;
 import com.juny.mall.product.application.port.CategoryQueryPort;
-import com.juny.mall.product.application.port.ProductEventPublisher;
+import com.juny.mall.product.application.port.event.ProductEventPublisher;
 import com.juny.mall.product.application.support.AfterCommitExecutor;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
@@ -64,7 +65,8 @@ public class ProductCreateAppService {
     private final SpecTemplateRepository specTemplateRepository; // 跨聚合加载
     private final CategoryQueryPort categoryQueryPort;  // 本地字典（port/local）
     private final BrandQueryPort brandQueryPort;    // 本地字典（port/local）
-    private final ProductCachePort cachePort;   // port/cache
+    private final ProductDetailCachePort detailCachePort;
+//    private final ProductCachePort cachePort;   // port/cache
     private final ProductEventPublisher eventPublisher; // port/event
     private final ProductNoPort noPort; //port/generate
     private final InventoryCommandPort inventoryCommandPort; // port/command
@@ -127,8 +129,8 @@ public class ProductCreateAppService {
 
         // 10.afterCommit：库存初始化 + 缓存失效 + 事件发布
         afterCommit.execute(() -> {
+            detailCachePort.evict(persistedProduct.getId().value());
             initInventory(persistedProduct, cmd.skus());
-            cachePort.evict(persistedProduct.getId().value());
             eventPublisher.publishProductCreated(product.getId().value());
         });
 

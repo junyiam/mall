@@ -9,7 +9,7 @@ import com.juny.mall.product.application.command.UpdateProductCommand;
 import com.juny.mall.product.application.port.CategoryQueryPort;
 import com.juny.mall.product.application.port.generate.ProductNoPort;
 import com.juny.mall.product.application.port.query.BrandQueryPort;
-import com.juny.mall.product.application.port.ProductEventPublisher;
+import com.juny.mall.product.application.port.event.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.aggregate.Sku;
 import com.juny.mall.product.domain.model.enums.ProductStatus;

@@ -5,7 +5,7 @@ import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.product.api.dto.response.ProductDetailResponse;
 import com.juny.mall.product.api.enums.ProductErrorCode;
 import com.juny.mall.product.application.assembler.ProductAssembler;
-import com.juny.mall.product.application.port.ProductEventPublisher;
+import com.juny.mall.product.application.port.event.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.enums.ProductStatus;
 import com.juny.mall.product.domain.model.valueobject.ProductId;
@@ -15,8 +15,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
 
 /**
  * 商品上下架构用例。

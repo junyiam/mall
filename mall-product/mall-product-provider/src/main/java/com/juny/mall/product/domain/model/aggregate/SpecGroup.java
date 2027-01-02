@@ -120,4 +120,6 @@ public class SpecGroup {
     public List<SpecParam> getParams() {
         return params;
     }
+
+    public boolean hasParams() {return !params.isEmpty();}
 }

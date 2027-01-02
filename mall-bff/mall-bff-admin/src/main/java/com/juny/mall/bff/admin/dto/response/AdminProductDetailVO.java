@@ -4,6 +4,7 @@ package com.juny.mall.bff.admin.dto.response;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -24,4 +25,4 @@ public record AdminProductDetailVO(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         String mainImage
-) {}
+) implements Serializable {}

@@ -37,7 +37,7 @@ public class SpecTemplateQueryAppService {
     }
 
     public SpecParamResponse getParamById(Long paramId) {
-        return queryPort.getParamId(paramId);
+        return queryPort.getParamById(paramId);
     }
 
     /**

@@ -3,6 +3,7 @@ package com.juny.mall.bff.admin.dto.request;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -28,4 +29,4 @@ public record AdminCreateProductRequest(
 
         @Size(max = 512, message = "商品主图URL不能超过512字符")
         String mainImage
-) {}
+) implements Serializable {}

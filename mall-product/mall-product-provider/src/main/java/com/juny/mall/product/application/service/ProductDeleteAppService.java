@@ -3,7 +3,7 @@ package com.juny.mall.product.application.service;
 
 import com.juny.mall.comm.exception.BizException;
 import com.juny.mall.product.api.enums.ProductErrorCode;
-import com.juny.mall.product.application.port.ProductEventPublisher;
+import com.juny.mall.product.application.port.event.ProductEventPublisher;
 import com.juny.mall.product.domain.model.aggregate.Product;
 import com.juny.mall.product.domain.model.valueobject.ProductId;
 import com.juny.mall.product.domain.repository.ProductRepository;

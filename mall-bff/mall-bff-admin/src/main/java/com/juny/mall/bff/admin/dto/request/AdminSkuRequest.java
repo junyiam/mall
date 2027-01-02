@@ -3,6 +3,7 @@ package com.juny.mall.bff.admin.dto.request;
 
 import jakarta.validation.constraints.*;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -35,7 +36,11 @@ public record AdminSkuRequest(
         @Min(value = 0, message = "初始库存不能为负数")
         Integer stock,
 
-        @Size(max = 20)
-        Map<String, String> attributes
-) {
-}
+        // 展示用规格属性快照（key 是属性名）
+        @Size(max = 20, message = "规格属性不能超过20项")
+        Map<String, String> attributes,
+
+        // 权威规格组合（key 是 paramId）
+        @Size(max = 50, message = "规格组合不能超过50项")
+        Map<Long, String> specValues
+) implements Serializable {}
